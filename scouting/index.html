@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scouting – Suite Allenatore</title>
+<script defer src="../vendor/html2pdf-0.10.1/html2pdf.bundle.min.js"></script>
+<script defer src="../vendor/jspdf-2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root { --bg: #f4f2ee; --card: #ffffff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e2ded6; --accent: #8B0000;
+    --g0: #c62828; --g1: #b86a00; --g2: #1f7a4d; --g3: #1652a1; --soft: color-mix(in srgb, var(--accent) 8%, #fff); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; padding-bottom: 90px; }
+  button, input, textarea, select { font-family: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 1px; }
+  header.top { display: flex; align-items: center; gap: 14px; padding: 14px 70px 14px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .logo { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; overflow: hidden; flex: none; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  header.top h1 { margin: 0; font-size: 21px; }
+  header.top p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .page { max-width: 1080px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; color: var(--accent); }
+  .card h3 { margin: 0 0 8px; font-size: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sp { flex: 1; }
+  .btn { border: 1.5px solid var(--accent); background: var(--card); color: var(--accent); border-radius: 10px; padding: 0 14px; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { border-color: var(--line); color: var(--ink); }
+  .btn.danger { border-color: var(--line); color: #b3261e; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .link { background: none; border: 0; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; padding: 8px 4px; min-height: 40px; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+
+  /* caselle: tutte uguali */
+  .fld { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .fld > span { font-size: 13px; font-weight: 600; color: #4b4b4b; }
+  .in { width: 100%; height: 42px; border: 1px solid #cfcac1; border-radius: 10px; padding: 0 11px; font-size: 16px; background: #fff; color: var(--ink); margin: 0; min-width: 0; }
+  textarea.in { height: auto; min-height: 96px; padding: 10px 11px; line-height: 1.45; resize: vertical; }
+  select.in { -webkit-appearance: none; appearance: none; padding-right: 32px; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center; }
+  input[type=date].in { -webkit-appearance: none; appearance: none; text-align: left; }
+  input[type=date].in::-webkit-date-and-time-value { text-align: left; }
+  .notat { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #4b4b4b; } .notat .btn { font-size: 14px; }
+  .in.err { border-color: #b3261e; background: #fff6f5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ch { border: 1px solid #cfcac1; background: #fff; color: #444; border-radius: 10px; min-height: 42px; padding: 0 13px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .ch.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ch.cons.on { background: var(--c); border-color: var(--c); }
+  .chips select.in { width: 190px; }
+
+  /* primo utilizzo */
+  .benv { max-width: 620px; margin: 5vh auto 0; text-align: center; padding: 30px 24px; }
+  .benv h2 { font-size: 24px; margin-bottom: 8px; }
+  .benv p { margin: 0 auto 16px; max-width: 52ch; color: #444; }
+  .benv .fld { text-align: left; max-width: 340px; margin: 0 auto 16px; }
+  .benv .bar { justify-content: center; }
+  .avviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: #fff7e3; border: 1px solid #ecd9a0; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+  .avviso > span { flex: 1 1 240px; }
+
+  /* elenco */
+  .filtri { display: grid; grid-template-columns: minmax(180px, 1fr) auto 190px 170px; gap: 8px; margin: 12px 0 14px; align-items: center; }
+  @media (max-width: 900px) { .filtri { grid-template-columns: 1fr 1fr; } .filtri .cerca, .filtri .chips { grid-column: 1 / -1; } }
+  .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .gio { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 14px; cursor: pointer; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; color: inherit; font-size: 14px; }
+  .gio:hover { border-color: var(--accent); }
+  .ruo { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--accent); font-weight: 800; font-size: 13px; }
+  .gio b { display: block; font-size: 16px; overflow-wrap: anywhere; line-height: 1.25; }
+  .gio .sq { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .vt { font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .gio .sotto { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .giud { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--c); font-size: 13px; }
+  .giud::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .vuoto { text-align: center; padding: 34px 16px; color: var(--muted); grid-column: 1 / -1; }
+  .vuoto b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+
+  /* scheda giocatore */
+  .testa { display: flex; gap: 18px; align-items: flex-start; }
+  .testa .dati { flex: 1; min-width: 0; }
+  .testa h2 { font-size: 26px; line-height: 1.15; color: var(--ink); margin: 0 0 4px; overflow-wrap: anywhere; }
+  .campo { width: 92px; flex: none; }
+  dl.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 14px; margin: 14px 0 0; }
+  dl.info dt { font-size: 12px; color: var(--muted); } dl.info dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 700px) { .due { grid-template-columns: minmax(0, 1fr); } .campo { width: 74px; } }
+  .voce { display: grid; grid-template-columns: 138px 1fr 24px; gap: 8px; align-items: center; font-size: 14px; padding: 3px 0; }
+  .voce .tr { height: 9px; border-radius: 5px; background: #ece8e0; overflow: hidden; } .voce .tr i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+  .voce b { text-align: right; font-variant-numeric: tabular-nums; }
+  .gr { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-weight: 700; }
+  .nota { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .oss { border-top: 1px solid var(--line); padding: 12px 0; } .oss:first-of-type { border-top: 0; }
+  .oss .riga { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .oss .riga .q { flex: 1 1 180px; min-width: 0; }
+  .oss .riga b.d { display: block; }
+  .oss .corpo { padding-top: 10px; }
+  .sel { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; font-size: 13px; cursor: pointer; } .sel input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .scorri { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg { display: block; max-width: 100%; }
+  table.cfr { width: 100%; border-collapse: collapse; font-size: 14px; } table.cfr th, table.cfr td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+  table.cfr th:first-child, table.cfr td:first-child { text-align: left; } table.cfr th { font-size: 13px; }
+  .su { color: #1f7a4d; font-weight: 700; } .giu { color: #c62828; font-weight: 700; }
+
+  /* modulo */
+  .tocchi { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  .tocchi button { height: 38px; border: 1px solid #d8d3ca; background: #fff; border-radius: 8px; font-size: 14px; font-weight: 600; color: #777; cursor: pointer; padding: 0; }
+  .tocchi button.on { background: color-mix(in srgb, var(--accent) 16%, #fff); border-color: transparent; color: var(--accent); }
+  .tocchi button.sel1 { background: var(--accent); color: #fff; }
+  .vv { padding: 6px 0; } .vv .n { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; } .vv .n span { color: var(--muted); }
+  .voto { display: flex; align-items: center; gap: 10px; } .voto .vt { min-width: 64px; text-align: center; font-size: 32px; }
+  .voto .btn { width: 46px; padding: 0; font-size: 22px; }
+  details.card > summary { cursor: pointer; font-weight: 700; color: var(--accent); min-height: 26px; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "＋"; } details.card[open] > summary::after { content: "−"; } details.card[open] > summary { margin-bottom: 14px; }
+  .salva { position: sticky; bottom: 10px; z-index: 5; display: flex; justify-content: flex-end; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px; box-shadow: 0 6px 22px rgba(0,0,0,.12); }
+
+  /* sezioni, campo, pedine */
+  .nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 14px; }
+  .nav button { flex: 1; border: 0; background: none; border-radius: 10px; min-height: 42px; font-size: 15px; font-weight: 600; color: #555; cursor: pointer; padding: 0 6px; } .nav [aria-current] { background: var(--accent); color: #fff; }
+  .campogr { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 18px; align-items: start; } @media (max-width: 860px) { .campogr { grid-template-columns: minmax(0, 1fr); } }
+  .pitch { position: relative; width: 100%; max-width: 470px; aspect-ratio: 68 / 80; margin: 0 auto; border-radius: 14px; overflow: hidden; background: repeating-linear-gradient(0deg, #1f7a3d 0 10%, #23843f 10% 20%); user-select: none; -webkit-user-select: none; }
+  .pitch > i { position: absolute; border: 2px solid rgba(255,255,255,.4); }
+  .ped { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 2px; cursor: pointer; z-index: 2; touch-action: none; color: #fff; -webkit-touch-callout: none; } .ped.vuota { touch-action: manipulation; }
+  .pc { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; position: relative; font-weight: 800; font-size: 13px; background: #fff; color: #1b1b1b; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); } .vuota .pc { background: rgba(0,0,0,.12); color: #fff; border-style: dashed; box-shadow: none; font-size: 18px; }
+  .pc em { position: absolute; top: -6px; right: -9px; font: 800 10px/16px -apple-system, sans-serif; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; }
+  .pn { font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.9); max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ped.on .pc { outline: 4px solid rgba(255,255,255,.65); } .ped.bers .pc { outline: 4px solid #ffd54a; } .ped.drag { z-index: 6; }
+  .foglio { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; max-height: 82%; display: flex; flex-direction: column; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.4); user-select: text; -webkit-user-select: text; }
+  .fh { display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px 8px; } .fh b { font-size: 16px; overflow-wrap: anywhere; } .fh small { display: block; color: var(--muted); font-size: 13px; } .fx { width: 38px; height: 38px; border: 0; border-radius: 10px; background: #eee; cursor: pointer; flex: none; }
+  .fl { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 14px; } .fl h3 { margin: 14px 0 6px; font-size: 13px; }
+  .svelto { display: flex; gap: 6px; } .svelto .in:first-child { width: 62px; flex: none; text-align: center; padding: 0 4px; } .svelto .btn { flex: none; }
+  .rgl { display: grid; gap: 5px; } .fl .rg { margin-bottom: 5px; }
+  .rg { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); background: #fff; color: inherit; border-radius: 10px; padding: 6px 10px; min-height: 46px; font-size: 14px; } button.rg { cursor: pointer; } button.rg:hover { border-color: var(--accent); }
+  .rg > i { font-style: normal; font-weight: 800; font-size: 12px; color: var(--accent); width: 36px; text-align: center; flex: none; } .rg > span:nth-child(2) { flex: 1; min-width: 0; } .rg b { display: block; overflow-wrap: anywhere; line-height: 1.25; } .rg small { color: var(--muted); font-size: 12px; display: block; }
+  .azr { margin: -4px 0 6px 40px; gap: 4px 14px; } .pallo { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+
+  /* finestre */
+  .velo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147483100; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .fin { background: #fff; border-radius: 18px; padding: 20px; width: 520px; max-width: 100%; max-height: 100%; overflow: auto; } .fin h2 { margin: 0 0 8px; font-size: 19px; } .fin .bar { margin-top: 16px; }
+  .ante { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147483100; background: #3a3a3a; display: flex; flex-direction: column; }
+  .ante .bar { background: #fff; padding: 10px 14px; } .ante .fogli { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px; } .ante img { display: block; width: 794px; max-width: 100%; margin: 0 auto 14px; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #222; color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 2147483200; max-width: 90vw; pointer-events: none; }
+  #suite-home { position: fixed; left: 14px; bottom: 14px; z-index: 2147483000; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-decoration: none; box-shadow: 0 4px 16px rgba(0,0,0,.28); border: 2px solid #fff; }
+  .modulo + #suite-home, body.scrive #suite-home { display: none; }
+
+  /* fogli del PDF (A4, costruiti fuori schermo) */
+  #pdfHost { position: fixed; left: -12000px; top: 0; width: 794px; }
+  .a4 { width: 794px; height: 1122px; background: #fff; padding: 34px 40px; position: relative; overflow: hidden; font-size: 13px; line-height: 1.45; }
+  .a4 .cap { display: flex; align-items: center; gap: 14px; height: 60px; border-bottom: 3px solid var(--accent); padding-bottom: 10px; } .a4 .cap img { max-height: 48px; max-width: 90px; } .a4 .cap div { flex: 1; } .a4 .cap b { font-size: 17px; display: block; }
+  .a4 .corpoP { padding-top: 8px; }
+  .a4 .pie { position: absolute; left: 40px; right: 40px; bottom: 22px; display: flex; justify-content: space-between; font-size: 11px; color: #777; border-top: 1px solid #ddd; padding-top: 6px; }
+  .bl { padding-top: 14px; } .bl h4 { margin: 0 0 8px; font-size: 14px; color: var(--accent); } .bl .voce { font-size: 12px; grid-template-columns: 124px 1fr 20px; padding: 2px 0; }
+  .rigap { display: grid; grid-template-columns: 1.7fr 52px 46px 1.4fr 48px 1.3fr 82px; gap: 8px; padding: 7px 4px; border-bottom: 1px solid #e5e5e5; align-items: center; font-size: 12px; } .rigap.h { background: var(--accent); color: #fff; font-weight: 700; }
+  .rigap > * { overflow-wrap: anywhere; }
+
+  /* ---- Menu ☰ (come nelle app): logo, firma allenatore, colore squadra ---- */
+  .hamburger-wrap { position: absolute; top: 14px; right: 16px; z-index: 50; }
+  .hamburger-btn { background: transparent; border: none; font-size: 28px; cursor: pointer; padding: 6px 10px; color: var(--accent); line-height: 1; }
+  .hamburger-dropdown { position: absolute; top: 100%; right: 0; background: var(--card); border: 1.5px solid var(--accent); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 16px 20px; min-width: 250px; display: none; margin-top: 8px; }
+  .hamburger-dropdown.open { display: block; }
+  .menu-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .menu-item:last-child { border-bottom: none; }
+  .menu-label { display: block; font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .3px; margin-bottom: 6px; }
+  .logo-upload input[type="file"] { font-size: 13px; padding: 6px 8px; border: 1.5px dashed var(--accent); border-radius: 10px; background: transparent; color: var(--ink); width: 100%; }
+  .link-btn { background: none; border: none; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; font-family: inherit; }
+  .coach-name { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; word-break: break-word; }
+  .coach-name:empty { display: none; }
+  .color-swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+  .color-swatch { width: 26px; height: 26px; border: 2px solid var(--card); border-radius: 50%; box-shadow: 0 0 0 1.5px #d0d0d0; cursor: pointer; transition: .15s; padding: 0; }
+  .color-swatch:hover { transform: scale(1.12); }
+  .color-swatch.selected { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3.5px var(--accent); }
+
+</style>
+</head>
+<body>
+  <div class="hamburger-wrap">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Menu">☰</button>
+    <div class="hamburger-dropdown" id="hamburgerDropdown">
+      <div class="menu-item logo-upload">
+        <label class="menu-label" for="logoUpload">⬆️ Carica logo</label>
+        <input type="file" id="logoUpload" accept="image/*">
+        <button type="button" class="link-btn" id="removeLogoBtn" style="margin-top:8px">✕ Rimuovi logo</button>
+      </div>
+      <div class="menu-item">
+        <span class="menu-label">✍️ Firma allenatore</span>
+        <span class="coach-name" id="coachNameLbl"></span>
+        <button type="button" class="link-btn" id="coachBtn">Aggiungi nome allenatore</button>
+      </div>
+      <div class="menu-item">
+        <span class="menu-label">🎨 Colore squadra</span>
+        <div class="color-swatches">
+          <button type="button" class="color-swatch" data-accent="#8B0000" data-accent-dark="#600000" data-accent-rgb="139, 0, 0" style="background:#8B0000" title="Granata"></button>
+          <button type="button" class="color-swatch" data-accent="#1652a1" data-accent-dark="#0f3b73" data-accent-rgb="22, 82, 161" style="background:#1652a1" title="Blu"></button>
+          <button type="button" class="color-swatch" data-accent="#d32f2f" data-accent-dark="#a02323" data-accent-rgb="211, 47, 47" style="background:#d32f2f" title="Rosso"></button>
+          <button type="button" class="color-swatch" data-accent="#1e8449" data-accent-dark="#14602f" data-accent-rgb="30, 132, 73" style="background:#1e8449" title="Verde"></button>
+          <button type="button" class="color-swatch" data-accent="#0288d1" data-accent-dark="#01579b" data-accent-rgb="2, 136, 209" style="background:#0288d1" title="Azzurro"></button>
+          <button type="button" class="color-swatch" data-accent="#6a3fa0" data-accent-dark="#4d2d75" data-accent-rgb="106, 63, 160" style="background:#6a3fa0" title="Viola"></button>
+          <button type="button" class="color-swatch" data-accent="#222222" data-accent-dark="#000000" data-accent-rgb="34, 34, 34" style="background:#222" title="Nero"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header class="top"><div class="logo" id="logo">S</div><div><h1>Scouting</h1><p>I giocatori che osservi, salvati sul tuo dispositivo</p></div></header>
+  <main class="page" id="vista"></main>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <div id="pdfHost" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <a href="../index.html" id="suite-home" title="Torna alla Suite" aria-label="Torna alla Suite"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
+<script>
+  // Menu ☰: stesse chiavi delle app, quindi logo, firma e colore valgono per tutta la suite
+  (function () {
+    const $ = id => document.getElementById(id), dd = $('hamburgerDropdown');
+    $('hamburgerBtn').addEventListener('click', e => { e.stopPropagation(); dd.classList.toggle('open'); });
+    document.addEventListener('click', e => { if (!dd.contains(e.target) && e.target.id !== 'hamburgerBtn') dd.classList.remove('open'); });
+
+    // colore squadra
+    const sw = document.querySelectorAll('.color-swatch');
+    function applyAccent(a) {
+      document.documentElement.style.setProperty('--accent', a);
+      sw.forEach(b => b.classList.toggle('selected', b.dataset.accent.toLowerCase() === String(a).toLowerCase()));
+    }
+    let cur = '#8B0000';
+    try {
+      const v = JSON.parse(localStorage.getItem('clubAccentColor') || 'null');
+      const c = typeof v === 'string' ? v : (v && (v.accent || v.color));
+      if (c) cur = c;
+    } catch (e) {}
+    applyAccent(cur);
+    sw.forEach(b => b.addEventListener('click', () => {
+      applyAccent(b.dataset.accent);
+      try { localStorage.setItem('clubAccentColor', JSON.stringify({ accent: b.dataset.accent, accentDark: b.dataset.accentDark, accentRgb: b.dataset.accentRgb })); } catch (e) {}
+    }));
+
+    // logo
+    const box = $('logo');
+    function setLogo(u) {
+      if (u) { box.innerHTML = ''; const im = document.createElement('img'); im.alt = 'Logo club'; im.src = u; box.appendChild(im); }
+      else box.textContent = 'S';
+    }
+    try { const l = localStorage.getItem('clubLogoData'); if (l && l.startsWith('data:image')) setLogo(l); } catch (e) {}
+    $('logoUpload').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = ev => {
+        setLogo(ev.target.result); dd.classList.remove('open');
+        try { localStorage.setItem('clubLogoData', ev.target.result); } catch (_) { alert('Logo troppo grande per il salvataggio automatico: resta solo per questa sessione.'); }
+      };
+      rd.readAsDataURL(f); e.target.value = '';
+    });
+    $('removeLogoBtn').addEventListener('click', () => { setLogo(''); try { localStorage.removeItem('clubLogoData'); } catch (_) {} dd.classList.remove('open'); });
+
+    // firma allenatore
+    const COACH_KEY = 'posizionamentiCoach'; let coach = '';
+    try { coach = (localStorage.getItem(COACH_KEY) || '').trim(); } catch (_) {}
+    function upd() { $('coachNameLbl').textContent = coach; $('coachBtn').textContent = coach ? 'Modifica nome' : 'Aggiungi nome allenatore'; }
+    upd();
+    $('coachBtn').addEventListener('click', () => {
+      dd.classList.remove('open');
+      const v = prompt('Firma allenatore – nome e cognome (vuoto = nessuna firma):', coach); if (v === null) return;
+      coach = v.replace(/\s+/g, ' ').trim();
+      try { coach ? localStorage.setItem(COACH_KEY, coach) : localStorage.removeItem(COACH_KEY); } catch (_) {}
+      upd();
+    });
+  })();
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  const dec = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dataIt = (d, breve) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T12:00').toLocaleDateString('it-IT', breve ? { day: '2-digit', month: '2-digit', year: '2-digit' } : { day: 'numeric', month: 'long', year: 'numeric' }) : 'senza data';
+  const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const IND = '<span aria-hidden="true">←</span> Indietro';
+
+  // ---------- voci, ruoli, giudizi (gli stessi dello scouting di SportHub) ----------
+  const RUOLI = ['Portiere', 'Terzino dx', 'Terzino sx', 'Difensore centrale', 'Difensore c. dx', 'Difensore c. sx', 'Braccetto dx', 'Braccetto sx', 'Quinto dx', 'Quinto sx', 'Esterno dx', 'Esterno sx', 'Play', 'Centrocampista centrale', 'Mezzala dx', 'Mezzala sx', 'Trequartista', 'Ala dx', 'Ala sx', 'Seconda punta', 'Attaccante centrale'];
+  const GEN = { POR: 'Portiere', DIF: 'Difensore', CEN: 'Centrocampista', ATT: 'Attaccante' };
+  const SIGLE = { 'Portiere': 'POR', 'Difensore': 'DIF', 'Centrocampista': 'CEN', 'Attaccante': 'ATT', 'Terzino dx': 'TD', 'Terzino sx': 'TS', 'Difensore centrale': 'DC', 'Difensore c. dx': 'DCD', 'Difensore c. sx': 'DCS', 'Braccetto dx': 'BD', 'Braccetto sx': 'BS', 'Quinto dx': 'QD', 'Quinto sx': 'QS', 'Esterno dx': 'ED', 'Esterno sx': 'ES', 'Play': 'PLAY', 'Centrocampista centrale': 'CC', 'Mezzala dx': 'MZD', 'Mezzala sx': 'MZS', 'Trequartista': 'TRQ', 'Ala dx': 'AD', 'Ala sx': 'AS', 'Seconda punta': 'SP', 'Attaccante centrale': 'ATT' };
+  const sigla = r => SIGLE[r] || '–';
+  const gruppo = r => !r ? '' : /portier/i.test(r) ? 'POR' : /difens|terzin|braccett|quint/i.test(r) ? 'DIF' : /play|centrocamp|mezzal|trequart|esterno/i.test(r) ? 'CEN' : 'ATT';
+  const PUNTI = { 'Portiere': [50, 90], 'Difensore': [50, 72], 'Centrocampista': [50, 48], 'Attaccante': [50, 16], 'Terzino sx': [15, 70], 'Difensore centrale': [50, 74], 'Difensore c. sx': [38, 74], 'Difensore c. dx': [62, 74], 'Terzino dx': [85, 70], 'Braccetto sx': [25, 72], 'Braccetto dx': [75, 72], 'Quinto sx': [11, 52], 'Quinto dx': [89, 52], 'Esterno sx': [12, 46], 'Esterno dx': [88, 46], 'Play': [50, 58], 'Centrocampista centrale': [50, 50], 'Mezzala sx': [32, 47], 'Mezzala dx': [68, 47], 'Trequartista': [50, 32], 'Ala sx': [17, 22], 'Ala dx': [83, 22], 'Seconda punta': [38, 17], 'Attaccante centrale': [50, 12] };
+  const CATEGORIE = ['Settore giovanile U10-U16', 'Primavera / U17-U19', 'Dilettanti', 'Semiprofessionisti', 'Serie C', 'Serie B', 'Serie A'];
+  const GIUDIZI = ['Non idoneo', 'Da monitorare', 'Consigliato', 'Fortemente consigliato'];
+  const coppie = s => s.split('|').map(x => x.split(':'));
+  const VOCI = {
+    mov: { tec: coppie('piede_dx:Piede dx|piede_sx:Piede sx|trasm_corta:Trasmissione corta|trasm_media:Trasmissione media|trasm_lunga:Trasmissione lunga|tiro:Tiro|cross:Cross|verticalizzazione:Verticalizzazione|colpo_testa:Colpo di testa|dribbling:Dribbling'),
+      fm: coppie('velocita:Velocità|resistenza:Resistenza|forza:Forza|rapidita:Rapidità|struttura:Struttura|attenzione:Attenzione|lettura_tattica:Lettura tattica|posizionamento:Posizionamento|smarcamento:Smarcamento|marcatura:Marcatura|agonismo:Agonismo|leadership:Leadership') },
+    por: { tec: coppie('gk_piede_dx:Piede destro|gk_piede_sx:Piede sinistro|gk_trasm_corta:Trasmissione corta|gk_trasm_media:Trasmissione media|gk_trasm_lunga:Trasmissione lunga|gk_posizionamento:Posizionamento|gk_presa_bassa:Presa bassa|gk_presa_alta:Presa alta|gk_uscite_basse:Uscite basse|gk_uscite_alte:Uscite alte|gk_reattivita:Reattività'),
+      fm: coppie('gk_velocita:Velocità|gk_forza:Forza|gk_esplosivita:Esplosività|gk_rapidita:Rapidità|gk_struttura:Struttura|gk_attenzione:Attenzione|gk_lettura_tattica:Lettura tattica|gk_agonismo:Agonismo|gk_guida_difesa:Guida della difesa|gk_leadership:Leadership') }
+  };
+  const TUTTE = new Set([...VOCI.mov.tec, ...VOCI.mov.fm, ...VOCI.por.tec, ...VOCI.por.fm].map(v => v[0]));
+  const vociRuolo = r => gruppo(r) === 'POR' ? VOCI.por : VOCI.mov;
+  // un'osservazione già fatta tiene le sue voci anche se poi il ruolo cambia
+  const vociOss = (o, p) => { const k = Object.keys(o.attr || {}); return k.length ? (k.some(x => x.startsWith('gk_')) ? VOCI.por : VOCI.mov) : vociRuolo(p && p.ruolo); };
+  // le voci non valutate non entrano nella media
+  const media = (o, voci) => { const v = voci.map(x => o.attr[x[0]]).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const stagione = d => { const [a, m] = (/^\d{4}-\d{2}/.test(d || '') ? d : oggi()).split('-').map(Number), i = m >= 7 ? a : a - 1; return i + '/' + String(i + 1).slice(2); };
+
+  // ---------- archivio sul dispositivo (IndexedDB): cinque tabelle ----------
+  const DB = 'suiteScouting'; let db = null;
+  const A = { giocatori: [], oss: [], squadre: [], distinte: [], meta: null, bozza: null };
+  const TAB = ['giocatori', 'osservazioni', 'squadre', 'distinte', 'info'];
+  function apriDb() {
+    return new Promise((ok, no) => {
+      if (!window.indexedDB) return no(new Error('Questo browser non permette di creare un archivio.'));
+      const r = indexedDB.open(DB, 2);
+      r.onupgradeneeded = () => { const d = r.result, t = r.transaction;   // chi ha già un archivio tiene i suoi dati
+        TAB.forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: n === 'info' ? 'k' : 'id' }); });
+        const o = t.objectStore('osservazioni'); if (!o.indexNames.contains('giocatore')) o.createIndex('giocatore', 'pid'); };
+      r.onsuccess = () => { db = r.result; db.onversionchange = () => { db.close(); db = null; }; db.onclose = () => { db = null; }; ok(); };
+      r.onerror = () => no(r.error); r.onblocked = () => no(new Error('Chiudi le altre schede di Scouting e riprova.'));
+    });
+  }
+  async function leggi() {
+    if (!db) await apriDb();
+    return new Promise((ok, no) => {
+      const t = db.transaction(TAB, 'readonly'), s = t.objectStore('squadre').getAll(), d = t.objectStore('distinte').getAll();
+      const g = t.objectStore('giocatori').getAll(), o = t.objectStore('osservazioni').getAll(), i = t.objectStore('info').getAll();
+      t.oncomplete = () => { A.giocatori = g.result; A.oss = o.result; A.squadre = s.result; A.distinte = d.result; A.meta = i.result.find(x => x.k === 'archivio') || null; A.bozza = i.result.find(x => x.k === 'bozza') || null; ok(); };
+      t.onerror = t.onabort = () => no(t.error);
+    });
+  }
+  // una sola operazione: o si salva tutto o niente; si risponde solo quando i dati sono davvero scritti
+  async function scrivi(c, conta) {
+    if (!db) await apriDb();
+    const meta = conta && A.meta ? Object.assign({}, A.meta, { modifiche: (A.meta.modifiche || 0) + 1 }) : null;
+    await new Promise((ok, no) => {
+      const t = db.transaction(TAB, 'readwrite'), S = t.objectStore('squadre'), D = t.objectStore('distinte'), G = t.objectStore('giocatori'), O = t.objectStore('osservazioni'), I = t.objectStore('info');
+      if (c.svuota) { G.clear(); O.clear(); S.clear(); D.clear(); if (c.svuota === 'tutto') I.clear(); }
+      (c.giocatori || []).forEach(x => G.put(x)); (c.oss || []).forEach(x => O.put(x));
+      (c.squadre || []).forEach(x => S.put(x)); (c.distinte || []).forEach(x => D.put(x)); (c.viaSquadre || []).forEach(x => S.delete(x)); (c.viaDistinte || []).forEach(x => D.delete(x));
+      (c.viaGiocatori || []).forEach(x => G.delete(x)); (c.viaOss || []).forEach(x => O.delete(x));
+      (c.info || []).forEach(x => I.put(x)); if (meta) I.put(meta); if (c.viaBozza) I.delete('bozza');
+      t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error || new Error('Scrittura interrotta'));
+    });
+    await leggi();
+  }
+  const errScrittura = e => alert('Non sono riuscito a salvare sul dispositivo: ' + ((e && e.name === 'QuotaExceededError') ? 'lo spazio è finito.' : (e && e.message) || 'errore sconosciuto') + '\nI dati scritti restano nella scheda: riprova.');
+  const gioc = id => A.giocatori.find(p => p.id === id);
+  const ossDi = id => A.oss.filter(o => o.pid === id).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.creato || 0) - (a.creato || 0));
+  const nome = p => [p.cognome, p.nome].filter(Boolean).join(' ');
+
+  // ---------- lettura sicura di file e bozze ----------
+  const txt = (v, n) => String(v == null ? '' : v).slice(0, n || 120).trim();
+  const idOk = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v);
+  function pulG(p) {
+    if (!p || !idOk(p.id) || !txt(p.cognome)) return null;
+    const r = { id: p.id, creato: +p.creato || Date.now(), mod: +p.mod || 0 };
+    ['cognome', 'nome', 'squadra', 'nazionalita', 'agente', 'contratto', 'valore'].forEach(k => r[k] = txt(p[k]));
+    r.anno = /^(19|20)\d{2}$/.test(p.anno) ? String(p.anno) : '';
+    ['altezza', 'peso'].forEach(k => r[k] = +p[k] > 0 && +p[k] < 260 ? String(+p[k]) : '');
+    ['ruolo', 'ruolo2'].forEach(k => r[k] = SIGLE[p[k]] ? p[k] : '');
+    r.categoria = CATEGORIE.includes(p.categoria) ? p.categoria : ''; r.piede = ['Destro', 'Sinistro', 'Ambidestro'].includes(p.piede) ? p.piede : '';
+    return r;
+  }
+  function pulO(o) {
+    if (!o || !idOk(o.id) || !idOk(o.pid)) return null;
+    const r = { id: o.id, pid: o.pid, creato: +o.creato || Date.now(), mod: +o.mod || 0, attr: {} };
+    r.data = /^\d{4}-\d{2}-\d{2}$/.test(o.data) && !isNaN(new Date(o.data + 'T12:00')) ? o.data : '';
+    ['partita', 'evento', 'scout'].forEach(k => r[k] = txt(o[k])); r.note = txt(o.note, 6000);
+    r.livello = ['Basso', 'Medio', 'Alto', 'Molto alto'].includes(o.livello) ? o.livello : '';
+    r.voto = +o.voto >= 1 && +o.voto <= 10 ? Math.round(+o.voto * 2) / 2 : null;
+    r.cons = [0, 1, 2, 3].includes(o.cons) ? o.cons : null;
+    Object.entries(o.attr || {}).forEach(([k, v]) => { if (TUTTE.has(k) && +v >= 1 && +v <= 10) r.attr[k] = Math.round(+v); });
+    return r;
+  }
+
+  // ---------- avvisi, finestre, file ----------
+  let tt = null;
+  function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 2800); }
+  function finestra(titolo, corpo, tasti) {
+    return new Promise(ok => {
+      const prima = document.activeElement, v = document.createElement('div'); v.className = 'velo';
+      v.innerHTML = `<div class="fin" role="dialog" aria-modal="true" aria-label="${esc(titolo)}"><h2>${esc(titolo)}</h2>${corpo}<div class="bar">${tasti.map(t => `<button type="button" class="btn ${t[2] || ''}" data-r="${t[0]}">${esc(t[1])}</button>`).join('')}</div></div>`;
+      const fine = r => { v.remove(); if (prima && prima.isConnected) prima.focus({ preventScroll: true }); ok(r); };
+      v.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) fine(b.dataset.r); else if (e.target === v) fine(''); });
+      v.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); fine(''); } });
+      document.body.appendChild(v); v.querySelector('[data-r]').focus();
+    });
+  }
+  // true solo se il file è stato davvero consegnato (salvato, condiviso o scaricato)
+  async function salvaBlob(blob, file, mime, desc) {
+    if (window.showSaveFilePicker) {
+      try { const h = await window.showSaveFilePicker({ suggestedName: file, types: [{ description: desc, accept: { [mime]: ['.' + file.split('.').pop()] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close(); return true; }
+      catch (e) { if (e && e.name === 'AbortError') return false; }
+    }
+    try { const f = new File([blob], file, { type: mime });
+      if ('ontouchend' in document && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: file }); return true; } }
+    catch (e) { if (e && e.name === 'AbortError') return false; }
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = file; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return true;
+  }
+  async function salvaArchivio() {
+    const m = A.meta, dati = { giocatori: A.giocatori, osservazioni: A.oss, squadre: A.squadre, distinte: A.distinte };
+    const fatto = await salvaBlob(new Blob([JSON.stringify({ app: 'scouting', versione: 1, salvatoIl: new Date().toISOString(), dati }, null, 1)], { type: 'application/json' }), 'scouting_archivio_' + oggi() + '.json', 'application/json', 'Archivio Scouting');
+    if (!fatto) return;
+    try { await scrivi({ info: [Object.assign({}, A.meta || m, { ultimaCopia: Date.now(), modifiche: 0 })] }); } catch (e) { errScrittura(e); return; }
+    toast('Copia dell’archivio salvata'); if (V.n === 'lista') disegna();
+  }
+  async function apriFile(file) {
+    let f; try { f = JSON.parse(await file.text()); } catch (e) { return alert('File non valido: non è un archivio di Scouting.'); }
+    if (!f || f.app !== 'scouting' || !f.dati || !Array.isArray(f.dati.giocatori)) return alert('Questo file non è un archivio di Scouting.');
+    const uni = l => [...new Map(l.map(x => [x.id, x])).values()];
+    const gs = uni(f.dati.giocatori.map(pulG).filter(Boolean)), idg = new Set(gs.map(p => p.id));
+    const os = uni((Array.isArray(f.dati.osservazioni) ? f.dati.osservazioni : []).map(pulO).filter(o => o && idg.has(o.pid)));
+    const ok = id => idg.has(id) || A.giocatori.some(p => p.id === id), L = x => Array.isArray(x) ? x : [];
+    const ss = uni(L(f.dati.squadre).map(x => pulS(x, ok)).filter(Boolean)), ds = uni(L(f.dati.distinte).map(x => pulD(x, ok)).filter(Boolean));
+    if (!gs.length && !ss.length && !ds.length) return alert('Il file non contiene dati di Scouting.');
+    let modo = 'unisci';
+    if (A.giocatori.length || A.squadre.length || A.distinte.length) modo = await finestra('Apri archivio', `<p>Il file contiene <b>${gs.length} giocatori</b> e <b>${os.length} osservazioni</b>, ${ss.length} Shadow Team e ${ds.length} distinte. Sul dispositivo ci sono già dei dati (giocatori: ${A.giocatori.length}).</p><p class="muted small">«Unisci» aggiunge quelli nuovi e, se una scheda c’è già, tiene la versione più recente. «Sostituisci» cancella l’archivio attuale.</p>`, [['unisci', 'Unisci', 'primary'], ['sost', 'Sostituisci', 'danger'], ['', 'Annulla', 'ghost']]);
+    if (!modo) return;
+    if (modo === 'sost' && !confirm('Cancellare l’archivio attuale e mettere al suo posto quello del file? Non si può annullare.')) return;
+    const nuovi = (l, vecchi) => { if (modo === 'sost') return l; const m = new Map(vecchi.map(x => [x.id, x])); return l.filter(x => !m.has(x.id) || x.mod > m.get(x.id).mod); };
+    const pg = nuovi(gs, A.giocatori), po = nuovi(os, A.oss), ps = nuovi(ss, A.squadre), pd = nuovi(ds, A.distinte), primo = !A.meta;
+    try {
+      await scrivi({ svuota: modo === 'sost' ? 'dati' : '', giocatori: pg, oss: po, squadre: ps, distinte: pd, info: primo ? [metaNuova()] : [] }, !primo);
+    } catch (e) { return errScrittura(e); }
+    if (primo) proteggi();
+    toast(pg.length || po.length || ps.length || pd.length ? `Caricati: ${pg.length} giocatori, ${po.length} osservazioni, ${ps.length} Shadow Team, ${pd.length} distinte` : 'Era già tutto nell’archivio'); vai({ n: 'lista' }, true);
+  }
+  const firmaSuite = () => { try { return (localStorage.getItem('posizionamentiCoach') || '').trim(); } catch (e) { return ''; } };
+  const metaNuova = () => ({ k: 'archivio', creato: Date.now(), scout: txt($('benvScout') ? $('benvScout').value : firmaSuite()), ultimaCopia: 0, modifiche: 0 });
+  // chiede al browser di non cancellare l'archivio quando fa pulizia
+  async function proteggi() { try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} }
+
+  // ---------- navigazione (funziona anche il gesto «indietro» dell'iPad) ----------
+  let V = { n: 'lista' }, F = null, confronto = new Set(), aperte = new Set();
+  const filtri = { q: '', g: '', cons: '', ord: 'recenti' };
+  function vai(v, sost) { if (E && E.x.id !== v.id) lasciaE(); V = v; try { history[sost ? 'replaceState' : 'pushState'](v, ''); } catch (e) {} disegna(); window.scrollTo(0, 0); }
+  window.addEventListener('popstate', e => { salvaBozza(); lasciaE(); chiudiAnte(); document.querySelectorAll('.velo').forEach(x => x.remove()); V = e.state && e.state.n && e.state.n !== 'form' ? e.state : { n: 'lista' }; F = null; disegna(); window.scrollTo(0, 0); });
+
+  function disegna() {
+    fermaVoce();
+    if (!A.meta) { $('vista').innerHTML = vBenvenuto(); document.body.classList.remove('scrive'); return; }
+    if ((V.n === 'gioc' || V.n === 'cfr') && !gioc(V.id)) V = { n: 'lista' };
+    if (V.n === 'form' && !F) V = { n: 'lista' };
+    if ((V.n === 'sq' || V.n === 'di') && !apriE()) V = { n: V.n === 'sq' ? 'squadre' : 'distinte' };
+    document.body.classList.toggle('scrive', V.n === 'form');
+    $('vista').innerHTML = V.n === 'gioc' ? vGiocatore(gioc(V.id)) : V.n === 'cfr' ? vConfronto(gioc(V.id)) : V.n === 'form' ? vModulo() : V.n === 'squadre' ? vSquadre() : V.n === 'distinte' ? vDistinte() : V.n === 'sq' ? vSq() : V.n === 'di' ? vDi() : vLista();
+    if (E) { if (E.k === 'di') schedeDi(); disegnaCampo(); disegnaFoglio(); }
+    if (V.n === 'lista') disegnaElenco();
+  }
+  const vBenvenuto = () => `<section class="card benv"><h2>Crea il tuo archivio</h2>
+    <p>I giocatori che osservi si salvano in una tabella creata su questo dispositivo. Non serve internet e l’archivio non viene inviato a nessuno.</p>
+    <label class="fld"><span>Il tuo nome, come firma delle osservazioni</span><input class="in" id="benvScout" value="${esc(firmaSuite())}" placeholder="es. Mario Rossi" autocomplete="off"></label>
+    <div class="bar"><button class="btn primary" data-a="crea">Crea archivio</button><button class="btn" data-a="apri">Apri una copia salvata</button></div>
+    ${'ontouchend' in document && !navigator.standalone && /iPad|iPhone|Macintosh/.test(navigator.userAgent) ? '<p class="small" style="margin:18px auto 0"><b>Su iPad e iPhone:</b> se vuoi la suite come icona nella schermata Home, aggiungila prima e crea l’archivio da lì. L’icona ha una memoria separata da quella di Safari.</p>' : ''}
+    ${voceOk() ? '<p class="muted small" style="margin:18px auto 0">Solo se usi il microfono, la voce la trascrive il servizio del tuo browser (Apple o Google), che può elaborarla via internet.</p>' : ''}
+    <p class="muted small" style="margin:10px auto 0">Raccogli solo i dati che ti servono. Se osservi dei minori, informati sulle regole della tua società prima di conservarne i dati.</p></section>`;
+
+  const giud = o => o && o.cons != null ? `<span class="giud" style="--c:var(--g${o.cons})">${GIUDIZI[o.cons]}</span>` : '<span class="muted">Nessun giudizio</span>';
+  function vLista() {
+    const m = A.meta, gg = m.ultimaCopia ? Math.floor((Date.now() - m.ultimaCopia) / 864e5) : null;
+    const avvisa = (A.giocatori.length || A.distinte.length) && (m.modifiche >= 10 || (m.modifiche >= 3 && (gg == null || gg >= 7)));
+    const b = A.bozza && A.bozza.f;
+    return nav('lista') + `${b ? `<div class="avviso"><span>Hai una scheda non finita${b.p && b.p.cognome ? ': <b>' + esc(nome(b.p)) + '</b>' : ''}.</span><button class="btn" data-a="riprendi">Riprendi</button><button class="link" data-a="viaBozza">Elimina</button></div>` : ''}
+      ${avvisa ? `<div class="avviso"><span><b>${m.modifiche} modifiche senza copia.</b> Se il browser cancella i suoi dati, l’archivio si perde: salva una copia in un posto sicuro.</span><button class="btn primary" data-a="copia">Salva copia</button></div>` : ''}
+      <div class="bar"><button class="btn primary" data-a="nuovo">＋ Nuovo giocatore</button><span class="sp"></span>
+        <button class="btn ghost" data-a="pdfElenco"${A.giocatori.length ? '' : ' disabled'}>PDF elenco</button><button class="btn ghost" data-a="archivio">Archivio</button></div>
+      <div class="filtri"><input class="in cerca" id="q" type="search" placeholder="Cerca nome o squadra" aria-label="Cerca nome o squadra" value="${esc(filtri.q)}">
+        <div class="chips" id="fg">${[['', 'Tutti'], ...Object.keys(GEN).map(k => [k, k])].map(([k, t]) => `<button class="ch${filtri.g === k ? ' on' : ''}" data-a="fg" data-v="${k}">${t}</button>`).join('')}</div>
+        <select class="in" id="fcons" aria-label="Giudizio"><option value="">Tutti i giudizi</option>${GIUDIZI.map((g, i) => `<option value="${i}"${filtri.cons === String(i) ? ' selected' : ''}>${g}</option>`).join('')}</select>
+        <select class="in" id="ford" aria-label="Ordine">${[['recenti', 'Più recenti'], ['voto', 'Voto più alto'], ['cognome', 'Cognome'], ['anno', 'Più giovani']].map(([k, t]) => `<option value="${k}"${filtri.ord === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="lista" id="elenco"></div>
+      <p class="muted small" style="margin:18px 2px 0">Giocatori: ${A.giocatori.length} · osservazioni: ${A.oss.length} · ultima copia: ${m.ultimaCopia ? new Date(m.ultimaCopia).toLocaleDateString('it-IT') : 'mai'}</p>`;
+  }
+  function filtrati() {
+    const q = norm(filtri.q).split(' ').filter(Boolean);
+    const l = A.giocatori.map(p => { const os = ossDi(p.id), v = os.find(o => o.voto != null); return { p, os, u: os[0], voto: v ? v.voto : null }; })
+      .filter(x => (!filtri.g || gruppo(x.p.ruolo) === filtri.g) && (filtri.cons === '' || (x.u && String(x.u.cons) === filtri.cons)) && q.every(w => norm(nome(x.p) + ' ' + x.p.squadra + ' ' + x.p.ruolo + ' ' + x.p.anno).includes(w)));
+    const c = (a, b) => nome(a.p).localeCompare(nome(b.p), 'it');
+    return l.sort(filtri.ord === 'voto' ? (a, b) => (b.voto || 0) - (a.voto || 0) || c(a, b) : filtri.ord === 'cognome' ? c : filtri.ord === 'anno' ? (a, b) => (+b.p.anno || 0) - (+a.p.anno || 0) || c(a, b)
+      : (a, b) => ((b.u && b.u.data) || '').localeCompare((a.u && a.u.data) || '') || b.p.mod - a.p.mod);
+  }
+  function disegnaElenco() {
+    const l = filtrati();
+    $('elenco').innerHTML = l.length ? l.map(({ p, os, u, voto }) => `<button class="gio" data-a="gioc" data-id="${esc(p.id)}">
+      <span class="ruo">${sigla(p.ruolo)}</span><span style="min-width:0"><b>${esc(nome(p))}</b><span class="sq">${[p.anno, esc(p.squadra)].filter(Boolean).join(' · ') || 'Squadra non indicata'}</span></span>
+      <span class="vt">${voto == null ? '–' : dec(voto)}</span><span class="sotto">${giud(u)}<span>${os.length} ${os.length === 1 ? 'osservazione' : 'osservazioni'}${u && u.data ? ' · ' + dataIt(u.data, 1) : ''}</span></span></button>`).join('')
+      : `<div class="vuoto">${A.giocatori.length ? '<b>Nessun giocatore con questi filtri</b>Cambia la ricerca o tocca «Tutti».' : '<b>L’archivio è pronto</b>Tocca «Nuovo giocatore»: bastano il cognome e quello che hai visto.'}</div>`;
+  }
+
+  // ---------- disegni ----------
+  function campo(r) { const q = PUNTI[r]; return `<svg class="campo" viewBox="0 0 68 88" role="img" aria-label="Posizione: ${esc(r || 'non indicata')}"><rect width="68" height="88" rx="5" fill="#23843f"/><g fill="none" stroke="#fff" stroke-opacity=".55"><rect x="2.5" y="2.5" width="63" height="83" rx="2"/><path d="M2.5 44h63M19 2.5v13h30v-13M19 85.5v-13h30v13"/><circle cx="34" cy="44" r="8"/></g>${q ? `<circle cx="${q[0] * .68}" cy="${q[1] * .88}" r="5" fill="#fff" stroke="${accento()}" stroke-width="3"/>` : ''}</svg>`; }
+  const accento = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8B0000';
+  const TINTE = () => [accento(), '#1f7a4d', '#1652a1'];
+  // radar delle sole voci valutate in tutte le osservazioni mostrate (da cinque in su)
+  function radar(voci, oss) {
+    const v = voci.filter(x => oss.every(o => o.attr[x[0]])); if (v.length < 5) return '';
+    const W = 390, H = 270, cx = W / 2, cy = H / 2, R = 88, pt = (i, k) => { const a = -Math.PI / 2 + i * 2 * Math.PI / v.length; return [cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k]; };
+    const pol = f => v.map((x, i) => pt(i, f(x)).map(n => n.toFixed(1)).join(',')).join(' '), T = oss.length > 1 ? TINTE() : [accento()];
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="margin:0 auto;height:auto" role="img" aria-label="Radar delle voci valutate">${[.2, .4, .6, .8, 1].map(k => `<polygon points="${pol(() => k)}" fill="none" stroke="#ddd8cf"/>`).join('')}
+      ${oss.map((o, j) => `<polygon points="${pol(x => o.attr[x[0]] / 10)}" fill="${T[j]}" fill-opacity="${oss.length > 1 ? .07 : .16}" stroke="${T[j]}" stroke-width="2"/>`).join('')}
+      ${v.map((x, i) => { const [px, py] = pt(i, 1.12), par = x[1].split(' '), due = x[1].length > 13 && par.length > 1, an = Math.abs(px - cx) < 8 ? 'middle' : px > cx ? 'start' : 'end'; return `<text x="${px.toFixed(1)}" y="${(py + 3 - (due && py < cy ? 8 : 0)).toFixed(1)}" font-size="10" fill="#444" text-anchor="${an}">${due ? `<tspan x="${px.toFixed(1)}">${par[0]}</tspan><tspan x="${px.toFixed(1)}" dy="11">${par.slice(1).join(' ')}</tspan>` : x[1]}</text>`; }).join('')}</svg>`;
+  }
+  function barre(tit, voci, o) {
+    const m = media(o, voci); if (m == null) return '';
+    const no = voci.filter(x => !o.attr[x[0]]).map(x => x[1]);
+    return `<div><div class="gr"><span>${tit}</span><span>media ${dec(m)}</span></div>${voci.filter(x => o.attr[x[0]]).map(x => `<div class="voce"><span>${x[1]}</span><span class="tr"><i style="width:${o.attr[x[0]] * 10}%"></i></span><b>${o.attr[x[0]]}</b></div>`).join('')}${no.length ? `<div class="muted small" style="margin-top:6px">Non valutate: ${no.join(', ').toLowerCase()}</div>` : ''}</div>`;
+  }
+  function valutazione(o, p) { const v = vociOss(o, p), a = barre('Tecnica', v.tec, o), b = barre('Fisico e mentale', v.fm, o); if (!a && !b) return '';
+    const r = [radar(v.tec, [o]), radar(v.fm, [o])].filter(Boolean); return `<div class="due">${a}${b}</div>${r.length ? `<div class="due" style="margin-top:12px">${r.map(x => `<div>${x}</div>`).join('')}</div>` : ''}`; }
+  function andamento(os) {
+    const l = os.filter(o => o.voto != null).slice().reverse(); if (l.length < 2) return '';
+    const W = Math.max(300, l.length * 62), H = 150;
+    return `<div class="scorri"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:none" role="img" aria-label="Voto di ogni osservazione nel tempo">${[2, 4, 6, 8, 10].map(v => `<path d="M0 ${124 - v * 10}H${W}" stroke="#e7e2d9"/>`).join('')}
+      ${l.map((o, i) => { const x = i * (W / l.length) + W / l.length / 2, h = o.voto * 10; return `<rect x="${x - 15}" y="${124 - h}" width="30" height="${h}" rx="6" fill="${accento()}" fill-opacity="${(.4 + o.voto * .06).toFixed(2)}"/><text x="${x}" y="${118 - h}" font-size="13" font-weight="700" text-anchor="middle" fill="#1b1b1b">${dec(o.voto)}</text><text x="${x}" y="141" font-size="11" text-anchor="middle" fill="#666">${o.data ? dataIt(o.data, 1) : '–'}</text>`; }).join('')}</svg></div>`;
+  }
+  const contesto = o => [o.partita, o.evento, o.livello && 'avversario: ' + o.livello.toLowerCase(), o.scout && 'scout: ' + o.scout].filter(Boolean).map(esc).join(' · ');
+  const righeInfo = p => [['Ruolo', p.ruolo], ['Altro ruolo', p.ruolo2], ['Squadra', p.squadra], ['Nato nel', p.anno], ['Categoria', p.categoria], ['Piede', p.piede], ['Altezza', p.altezza && p.altezza + ' cm'], ['Peso', p.peso && p.peso + ' kg'], ['Nazionalità', p.nazionalita], ['Agente', p.agente], ['Contratto', p.contratto], ['Valore', p.valore]].filter(x => x[1]);
+  const info = p => { const r = righeInfo(p); return r.length ? `<dl class="info">${r.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''; };
+
+  // ---------- scheda del giocatore ----------
+  function vGiocatore(p) {
+    const os = ossDi(p.id), u = os[0], and = andamento(os);
+    confronto.forEach(id => { if (!os.some(o => o.id === id)) confronto.delete(id); });
+    return `<div class="bar" style="margin-bottom:12px"><button class="link" data-a="lista">${IND}</button><span class="sp"></span><button class="btn ghost" data-a="anagrafica">Modifica dati</button><button class="btn ghost" data-a="pdfGioc">PDF</button><button class="btn primary" data-a="nuovaOss">＋ Osservazione</button></div>
+      <section class="card"><div class="testa"><div class="dati"><h2>${esc(nome(p))}</h2><div>${giud(u)}</div>${info(p)}</div>${campo(p.ruolo)}</div></section>
+      ${and ? `<section class="card"><h2>Andamento del voto</h2>${and}</section>` : ''}
+      <section class="card"><div class="bar" style="margin-bottom:6px"><h2 style="margin:0">Osservazioni (${os.length})</h2><span class="sp"></span>${os.length > 1 ? `<button class="btn" id="btnCfr" data-a="confronta"${confronto.size < 2 ? ' disabled' : ''}>Confronta ${confronto.size || ''}</button>` : ''}</div>
+      ${os.length > 1 ? '<p class="muted small" style="margin:0 0 6px">Per un confronto spunta due o tre osservazioni.</p>' : ''}
+      ${os.length ? os.map((o, i) => { const ap = aperte.has(o.id) || (i === 0 && !aperte.has('chiusa')); return `<article class="oss" data-oss="${esc(o.id)}"><div class="riga">${os.length > 1 ? `<label class="sel"><input type="checkbox" data-cfr="${esc(o.id)}"${confronto.has(o.id) ? ' checked' : ''} aria-label="Confronta l’osservazione del ${dataIt(o.data)}"></label>` : ''}
+        <span class="q"><b class="d">${dataIt(o.data)}</b><span class="muted small">${contesto(o) || 'Stagione ' + stagione(o.data)}</span></span>${giud(o)}<span class="vt">${o.voto == null ? '–' : dec(o.voto)}</span><button class="link" data-a="apriOss" data-id="${esc(o.id)}" aria-expanded="${ap}">${ap ? 'Chiudi' : 'Apri'}</button></div>
+        ${ap ? `<div class="corpo">${o.note ? `<p class="nota" style="margin:0 0 14px">${esc(o.note)}</p>` : ''}${valutazione(o, p) || (o.note ? '' : '<p class="muted small">Nessuna voce valutata.</p>')}<div class="bar" style="margin-top:8px"><button class="link" data-a="modOss" data-id="${esc(o.id)}">Modifica</button><button class="link" style="color:#b3261e" data-a="viaOss" data-id="${esc(o.id)}">Elimina</button></div></div>` : ''}</article>`; }).join('')
+        : '<div class="vuoto"><b>Nessuna osservazione</b>Aggiungi la prima quando lo vedi giocare.</div>'}</section>
+      ${presenze(p.id)}
+      <button class="link" style="color:#b3261e" data-a="viaGioc">Elimina giocatore</button>`;
+  }
+  function vConfronto(p) {
+    const os = ossDi(p.id).filter(o => (V.oss || []).includes(o.id)).reverse(), T = TINTE(); if (os.length < 2) return vGiocatore(p);
+    const set = os.map(o => vociOss(o, p)), v = set.every(x => x === set[0]) ? set[0] : null;
+    const diff = (a, b) => a == null || b == null ? '–' : b === a ? '=' : `<span class="${b > a ? 'su' : 'giu'}">${b > a ? '+' : '−'}${dec(Math.abs(b - a))}</span>`;
+    const riga = (t, f) => { const x = os.map(f); return x.every(y => y == null) ? '' : `<tr><td>${t}</td>${x.map(y => `<td>${y == null ? '–' : dec(y)}</td>`).join('')}<td>${diff(x[0], x[x.length - 1])}</td></tr>`; };
+    return `<div class="bar" style="margin-bottom:12px"><button class="link" data-a="indietro">${IND}</button></div><section class="card"><h2>${esc(nome(p))}: confronto</h2><div class="scorri"><table class="cfr"><thead><tr><th>Voce</th>${os.map((o, i) => `<th style="color:${T[i]}">${dataIt(o.data, 1)}</th>`).join('')}<th>Differenza</th></tr></thead><tbody>
+      ${riga('<b>Voto</b>', o => o.voto)}${v ? riga('<b>Media tecnica</b>', o => media(o, v.tec)) + riga('<b>Media fisico e mentale</b>', o => media(o, v.fm)) + [...v.tec, ...v.fm].map(x => riga(x[1], o => o.attr[x[0]] || null)).join('') : ''}</tbody></table></div>
+      ${v ? '' : '<p class="muted">Una osservazione è da portiere e l’altra no: si confronta solo il voto.</p>'}</section>
+      ${v && (radar(v.tec, os) || radar(v.fm, os)) ? `<section class="card due"><div><h3>Tecnica</h3>${radar(v.tec, os) || '<p class="muted small">Servono almeno cinque voci in comune.</p>'}</div><div><h3>Fisico e mentale</h3>${radar(v.fm, os) || '<p class="muted small">Servono almeno cinque voci in comune.</p>'}</div></section>` : ''}`;
+  }
+
+  // ---------- note dettate a voce: trascrive il browser, nessuna intelligenza artificiale e nessun server della suite ----------
+  const voceOk = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+  const campoNota = (w, k, t, v, ph) => `<div class="fld wide"><div class="notat"><label for="nota_${k}">${t}</label>${voceOk() ? `<button type="button" class="btn ghost" data-a="dettaNota" aria-label="Detta: ${t}" aria-pressed="false">🎙 Detta</button>` : ''}</div><textarea class="in" id="nota_${k}" data-${w}="${k}" maxlength="6000" placeholder="${ph || ''}">${esc(v)}</textarea></div>`;
+  let voce = null;   // { r: riconoscimento, t: casella, b: pulsante, base: testo già scritto }
+  function fermaVoce() { const v = voce; if (!v) return; voce = null; v.b.textContent = '🎙 Detta'; v.b.classList.remove('primary'); v.b.setAttribute('aria-pressed', 'false'); try { v.r.stop(); } catch (e) {} }
+  function ascolta(v) {
+    const SR = voceOk(), r = new SR(); v.r = r; v.base = v.t.value; r.lang = 'it-IT'; r.interimResults = true; r.continuous = !/Android/i.test(navigator.userAgent); let sentito = false;
+    r.onresult = e => { if (voce !== v || v.r !== r || !v.t.isConnected) return; let d = Array.from(e.results).map(x => x[0].transcript.trim()).filter(Boolean).join(' '); if (!d) return; sentito = true; v.vuoti = 0;
+      if (!v.base.trim() || /[.!?\n]\s*$/.test(v.base)) d = d[0].toUpperCase() + d.slice(1); v.t.value = (v.base + (v.base && !/\s$/.test(v.base) ? ' ' : '') + d).slice(0, 6000); v.t.scrollTop = v.t.scrollHeight; v.t.dispatchEvent(new Event('input', { bubbles: true })); };
+    r.onerror = e => { if (voce !== v || e.error === 'no-speech' || e.error === 'aborted') return; toast(/not-allowed|service-not/.test(e.error) ? 'Microfono non autorizzato: controlla i permessi del browser' : e.error === 'network' ? 'La dettatura ha bisogno di internet' : 'Dettatura non riuscita: riprova'); fermaVoce(); };
+    // il browser si ferma da solo dopo una pausa: si riparte finché non premi Ferma (o dopo tre silenzi di fila)
+    r.onend = () => { if (voce !== v) return; if (!v.t.isConnected || (!sentito && ++v.vuoti >= 3)) return fermaVoce(); setTimeout(() => { if (voce === v) ascolta(v); }, 150); };
+    try { r.start(); } catch (e) { fermaVoce(); toast('Dettatura non riuscita: riprova'); }
+  }
+
+  // ---------- modulo: nuovo giocatore, nuova osservazione, modifica ----------
+  const ossVuota = pid => ({ id: nuovoId(), pid, creato: Date.now(), mod: 0, data: oggi(), partita: '', evento: '', livello: '', scout: (A.meta && A.meta.scout) || '', voto: null, cons: null, attr: {}, note: '' });
+  const copia = x => JSON.parse(JSON.stringify(x));
+  // finito il modulo si torna da dove si era partiti, senza doppioni nella cronologia
+  function esciModulo(v) { const da = F.da; F = null; if (da && da.n === v.n && da.id === v.id) history.back(); else vai(v, true); }
+  function apriModulo(tipo, p, o, pre) { F = { tipo, da: V, p: p ? copia(p) : { id: nuovoId(), creato: Date.now(), mod: 0, cognome: '', nome: '', ruolo: '', squadra: '' }, o: null, sporco: false }; if (tipo !== 'anag') F.o = o ? copia(o) : ossVuota(F.p.id); if (pre) { Object.assign(F.p, pre.p); if (F.o) Object.assign(F.o, pre.o); if (pre.lk) F.lk = pre.lk; } vai({ n: 'form' }); if (tipo === 'nuovo') $('vista').querySelector('[data-p=cognome]').focus({ preventScroll: true }); }
+  const cas = (w, k, t, extra) => `<label class="fld"><span>${t}</span><input class="in" data-${w}="${k}" value="${esc((w === 'p' ? F.p : F.o)[k] || '')}" autocomplete="off" ${extra || ''}></label>`;
+  const men = (w, k, t, opz) => { const v = (w === 'p' ? F.p : F.o)[k] || ''; return `<label class="fld"><span>${t}</span><select class="in" data-${w}="${k}"><option value="">–</option>${opz.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`; };
+  const chipRuolo = () => { const r = F.p.ruolo, g = gruppo(r), prec = RUOLI.includes(r) && r !== 'Portiere'; return `${Object.keys(GEN).map(k => `<button type="button" class="ch${g === k ? ' on' : ''}" data-a="ruolo" data-v="${k}" aria-pressed="${g === k}">${k}</button>`).join('')}<select class="in" data-prec aria-label="Ruolo preciso"><option value="">Ruolo preciso…</option>${RUOLI.slice(1).map(x => `<option${prec && x === r ? ' selected' : ''}>${x}</option>`).join('')}</select>`; };
+  const tocchi = (id, t) => { const v = F.o.attr[id] || 0; return `<div class="vv" data-voce="${id}"><div class="n"><b>${t}</b><span>${v || 'non valutata'}</span></div><div class="tocchi" role="group" aria-label="${t}">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="${i + 1 <= v ? 'on' : ''}${i + 1 === v ? ' sel1' : ''}" data-a="voce" data-v="${i + 1}" aria-pressed="${i + 1 === v}">${i + 1}</button>`).join('')}</div></div>`; };
+  const vociModulo = () => { const v = F.tipo === 'oss' && Object.keys(F.o.attr).length ? vociOss(F.o, F.p) : vociRuolo(F.p.ruolo); return `<div class="due"><div><h3>Tecnica</h3>${v.tec.map(x => tocchi(...x)).join('')}</div><div><h3>Fisico e mentale</h3>${v.fm.map(x => tocchi(...x)).join('')}</div></div>`; };
+  const nVoci = () => { const n = Object.keys(F.o.attr).length; return n ? 'compilate: ' + n : 'facoltative'; };
+  function vModulo() {
+    const { tipo, p, o } = F, nuovo = tipo === 'nuovo', anag = tipo !== 'oss';
+    return `<div class="modulo"><div class="bar" style="margin-bottom:12px"><button class="link" data-a="annulla">${IND}</button></div>
+      ${anag ? `<section class="card"><h2>${nuovo ? 'Nuovo giocatore' : 'Dati del giocatore'}</h2><div class="grid">${cas('p', 'cognome', 'Cognome (obbligatorio)', 'autocapitalize="words"')}${cas('p', 'nome', 'Nome', 'autocapitalize="words"')}${cas('p', 'squadra', 'Squadra', 'autocapitalize="words" list="squadre"')}${cas('p', 'anno', 'Anno di nascita', 'inputmode="numeric" maxlength="4" placeholder="es. 2010"')}
+        <div class="fld wide"><span>Ruolo</span><div class="chips" id="ruoli">${chipRuolo()}</div></div></div><div id="doppio"></div><datalist id="squadre">${[...new Set(A.giocatori.map(x => x.squadra).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></section>` : `<h2 style="margin:0 0 12px">${esc(nome(p))}</h2>`}
+      ${o ? `<section class="card"><h2>${nuovo ? 'Cosa hai visto' : 'Osservazione'}</h2><div class="grid">${cas('o', 'data', 'Data', 'type="date"')}${cas('o', 'partita', 'Partita', 'placeholder="es. Virtus - Aurora"')}
+        <div class="fld"><span>Voto</span><div class="voto"><button type="button" class="btn" data-a="voto" data-v="-0.5" aria-label="Abbassa il voto">−</button><span class="vt" id="vt" aria-live="polite">${o.voto == null ? '–' : dec(o.voto)}</span><button type="button" class="btn" data-a="voto" data-v="0.5" aria-label="Alza il voto">+</button></div></div>
+        <div class="fld wide"><span>Giudizio</span><div class="chips" id="giudizi">${GIUDIZI.map((g, i) => `<button type="button" class="ch cons${o.cons === i ? ' on' : ''}" style="--c:var(--g${i})" data-a="cons" data-v="${i}" aria-pressed="${o.cons === i}">${g}</button>`).join('')}</div></div>
+        ${campoNota('o', 'note', 'Nota', o.note, 'Qualità, comportamento, margini di crescita')}</div></section>
+      <details class="card" id="detVoci"${Object.keys(o.attr).length ? ' open' : ''}><summary><span>Voci da 1 a 10 <span class="muted small" id="nv">${nVoci()}</span></span></summary><p class="muted small" style="margin:0 0 8px">Tocca solo quelle che hai potuto valutare; tocca di nuovo per toglierla. Le altre non entrano nella media.</p><div id="voci">${vociModulo()}</div></details>
+      <details class="card"><summary><span>Contesto della gara</span></summary><div class="grid">${cas('o', 'evento', 'Competizione', 'placeholder="es. Campionato"')}${men('o', 'livello', 'Livello dell’avversario', ['Basso', 'Medio', 'Alto', 'Molto alto'])}${cas('o', 'scout', 'Scout')}</div></details>` : ''}
+      ${anag ? `<details class="card"${tipo === 'anag' ? ' open' : ''}><summary><span>Altri dati del giocatore</span></summary><div class="grid">${men('p', 'categoria', 'Categoria', CATEGORIE)}${men('p', 'piede', 'Piede', ['Destro', 'Sinistro', 'Ambidestro'])}${men('p', 'ruolo2', 'Altro ruolo', RUOLI)}${cas('p', 'altezza', 'Altezza (cm)', 'inputmode="numeric" maxlength="3"')}${cas('p', 'peso', 'Peso (kg)', 'inputmode="numeric" maxlength="3"')}${cas('p', 'nazionalita', 'Nazionalità')}${cas('p', 'agente', 'Agente')}${cas('p', 'contratto', 'Scadenza contratto')}${cas('p', 'valore', 'Valore stimato')}</div></details>` : ''}
+      <div class="salva"><button class="btn ghost" data-a="annulla">Annulla</button><button class="btn primary" id="btnSalva" data-a="salva">Salva</button></div></div>`;
+  }
+  // quello che scrivi resta anche se chiudi la pagina prima di salvare
+  let tb = null; const bozzaPiuTardi = () => { F.sporco = true; clearTimeout(tb); tb = setTimeout(salvaBozza, 500); };
+  function salvaBozza() { clearTimeout(tb); if (!F || !F.sporco || !db || !A.meta) return; A.bozza = { k: 'bozza', f: copia(F) }; try { db.transaction('info', 'readwrite').objectStore('info').put(A.bozza); } catch (e) {} }
+  async function viaBozza() { clearTimeout(tb); try { await scrivi({ viaBozza: true }); } catch (e) {} A.bozza = null; }
+  document.addEventListener('visibilitychange', async () => { if (document.hidden) { fermaVoce(); salvaBozza(); salvaE(); } else if (A.meta && !E && V.n !== 'form' && !document.querySelector('.velo, .ante')) { try { await leggi(); if (V.n !== 'form') { const y = scrollY; disegna(); scrollTo(0, y); } } catch (e) {} } });
+  window.addEventListener('pagehide', () => { salvaBozza(); salvaE(); });
+  function cercaDoppio() { if (F.tipo !== 'nuovo' || !$('doppio')) return; const c = norm(F.p.cognome), n = norm(F.p.nome), d = c.length > 1 && A.giocatori.find(x => norm(x.cognome) === c && (!n || !x.nome || norm(x.nome) === n));
+    $('doppio').innerHTML = d ? `<div class="avviso" style="margin:12px 0 0"><span>C’è già <b>${esc(nome(d))}</b>${d.squadra ? ' (' + esc(d.squadra) + ')' : ''}.</span><button type="button" class="btn" data-a="usaDoppio" data-id="${esc(d.id)}">Aggiungi a lui l’osservazione</button></div>` : ''; }
+  let salvando = false;
+  async function salva() {
+    if (salvando) return;
+    const p = pulG(F.p), male = k => { const c = $('vista').querySelector(`[data-p=${k}]`); c.classList.add('err'); c.focus(); };
+    if (!p) { male('cognome'); return toast('Scrivi almeno il cognome'); }
+    if (F.p.anno && !p.anno && F.tipo !== 'oss') { male('anno'); return toast('L’anno di nascita ha quattro cifre, es. 2010'); }
+    const ora = Date.now(), c = { giocatori: [], oss: [], viaBozza: true };
+    if (F.tipo !== 'oss') { p.mod = ora; c.giocatori.push(p); }
+    if (F.o) { const o = pulO(F.o), v = F.tipo === 'nuovo' ? vociRuolo(p.ruolo) : vociOss(o, p), ok = new Set([...v.tec, ...v.fm].map(x => x[0])); Object.keys(o.attr).forEach(k => { if (!ok.has(k)) delete o.attr[k]; }); o.pid = p.id; o.mod = ora; c.oss.push(o); }
+    if (F.lk) { const d = A.distinte.find(x => x.id === F.lk.di); if (d) { const n = copia(d), g = n.giocatori.find(x => x.id === F.lk.g); if (g) { g.pid = p.id; n.mod = ora; c.distinte = [n]; } } }
+    salvando = true; $('btnSalva').disabled = true;
+    try { await scrivi(c, true); } catch (e) { salvando = false; if ($('btnSalva')) $('btnSalva').disabled = false; return errScrittura(e); }
+    salvando = false; clearTimeout(tb); aperte.clear(); toast('Salvato sul dispositivo'); esciModulo({ n: 'gioc', id: p.id });
+  }
+
+  // ---------- comandi ----------
+  const AZ = {
+    async crea() { try { await scrivi({ info: [metaNuova()] }); } catch (e) { return errScrittura(e); } proteggi(); vai({ n: 'lista' }, true); toast('Archivio creato su questo dispositivo'); },
+    apri() { $('file').value = ''; $('file').click(); },
+    copia: salvaArchivio,
+    async archivio() {
+      const m = A.meta; let prot = false; try { prot = await navigator.storage.persisted(); } catch (e) {}
+      const r = await finestra('Archivio', `<p>Giocatori: <b>${A.giocatori.length}</b> · osservazioni: <b>${A.oss.length}</b> · Shadow Team: <b>${A.squadre.length}</b> · distinte: <b>${A.distinte.length}</b>. Sono salvati solo su questo dispositivo e in questo browser.</p><p class="small">Ultima copia: <b>${m.ultimaCopia ? new Date(m.ultimaCopia).toLocaleDateString('it-IT') : 'mai'}</b> · modifiche dopo la copia: <b>${m.modifiche || 0}</b><br>${prot ? 'Il browser si è impegnato a non cancellare l’archivio da solo.' : 'Il browser può cancellare i dati dei siti che non apri da tempo. Salva spesso una copia.'}</p><p class="muted small">La copia serve anche per passare l’archivio a un altro dispositivo o a un collaboratore. Il file contiene dati personali: conservalo con cura.</p>`, [['copia', 'Salva copia', 'primary'], ['apri', 'Apri copia', ''], ['vuota', 'Elimina tutto', 'danger'], ['', 'Chiudi', 'ghost']]);
+      if (r === 'copia') return salvaArchivio(); if (r === 'apri') return AZ.apri();
+      if (r === 'vuota' && confirm(`Eliminare tutto l’archivio (giocatori: ${A.giocatori.length})? Non si può annullare.`) && confirm('Sei sicuro? Se non hai una copia, i dati sono persi.')) { try { await scrivi({ svuota: 'tutto' }); } catch (e) { return errScrittura(e); } vai({ n: 'lista' }, true); toast('Archivio eliminato'); }
+    },
+    nuovo() { if (A.bozza) return finestra('Hai una scheda non finita', '<p>Vuoi riprenderla o cominciarne una nuova?</p>', [['si', 'Riprendi', 'primary'], ['no', 'Comincia da capo', 'danger'], ['', 'Annulla', 'ghost']]).then(async r => { if (r === 'si') AZ.riprendi(); else if (r === 'no') { await viaBozza(); apriModulo('nuovo'); } }); apriModulo('nuovo'); },
+    riprendi() { const f = A.bozza && A.bozza.f; if (!f || (f.tipo !== 'nuovo' && !gioc(f.p.id))) { viaBozza().then(disegna); return; } F = copia(f); F.da = V; F.sporco = true; vai({ n: 'form' }); cercaDoppio(); },
+    async viaBozza() { await viaBozza(); disegna(); },
+    fg(b) { filtri.g = b.dataset.v; $('fg').querySelectorAll('.ch').forEach(x => x.classList.toggle('on', x === b)); disegnaElenco(); },
+    gioc(b) { confronto.clear(); aperte.clear(); vai({ n: 'gioc', id: b.dataset.id }); },
+    lista() { history.back(); }, indietro() { history.back(); },
+    anagrafica() { apriModulo('anag', gioc(V.id)); }, nuovaOss() { apriModulo('oss', gioc(V.id)); }, modOss(b) { apriModulo('oss', gioc(V.id), A.oss.find(o => o.id === b.dataset.id)); },
+    apriOss(b) { const id = b.dataset.id, prima = ossDi(V.id)[0].id, ap = aperte.has(id) || (id === prima && !aperte.has('chiusa')); if (ap) { aperte.delete(id); if (id === prima) aperte.add('chiusa'); } else { aperte.add(id); if (id === prima) aperte.delete('chiusa'); } const y = scrollY; disegna(); scrollTo(0, y); },
+    async viaOss(b) { if (!confirm('Eliminare questa osservazione? Non si può annullare.')) return; try { await scrivi({ viaOss: [b.dataset.id] }, true); } catch (e) { return errScrittura(e); } disegna(); toast('Osservazione eliminata'); },
+    async viaGioc() { const p = gioc(V.id), os = ossDi(p.id); if (!confirm(`Eliminare ${nome(p)} e ${os.length === 1 ? 'la sua osservazione' : 'le sue ' + os.length + ' osservazioni'}? Non si può annullare.`)) return; try { const ora = Date.now(), sq = A.squadre.filter(s => inSq(s).has(p.id)).map(s => { const n = copia(s); Object.keys(n.slots).forEach(k => { n.slots[k] = n.slots[k].filter(x => x !== p.id); if (!n.slots[k].length) { delete n.slots[k]; delete n.pos[k]; } }); n.mod = ora; return n; }), di = A.distinte.filter(d => d.giocatori.some(g => g.pid === p.id)).map(d => { const n = copia(d); n.giocatori.forEach(g => { if (g.pid === p.id) g.pid = ''; }); n.mod = ora; return n; }); await scrivi({ viaGiocatori: [p.id], viaOss: os.map(o => o.id), squadre: sq, distinte: di }, true); } catch (e) { return errScrittura(e); } vai({ n: 'lista' }, true); toast('Giocatore eliminato'); },
+    confronta() { vai({ n: 'cfr', id: V.id, oss: [...confronto] }); },
+    ruolo(b) { F.p.ruolo = gruppo(F.p.ruolo) === b.dataset.v && F.p.ruolo === GEN[b.dataset.v] ? '' : GEN[b.dataset.v]; ruoloCambiato(); },
+    cons(b) { const i = +b.dataset.v; F.o.cons = F.o.cons === i ? null : i; $('giudizi').querySelectorAll('.ch').forEach((x, j) => { x.classList.toggle('on', F.o.cons === j); x.setAttribute('aria-pressed', F.o.cons === j); }); bozzaPiuTardi(); },
+    voto(b) { const d = +b.dataset.v, v = F.o.voto; F.o.voto = v == null ? 6 : v + d < 1 ? null : Math.min(10, v + d); $('vt').textContent = F.o.voto == null ? '–' : dec(F.o.voto); bozzaPiuTardi(); },
+    voce(b) { const r = b.closest('[data-voce]'), id = r.dataset.voce, v = +b.dataset.v; if (F.o.attr[id] === v) delete F.o.attr[id]; else F.o.attr[id] = v; const n = F.o.attr[id] || 0; r.querySelector('.n span').textContent = n || 'non valutata'; r.querySelectorAll('.tocchi button').forEach((x, i) => { x.classList.toggle('on', i + 1 <= n); x.classList.toggle('sel1', i + 1 === n); x.setAttribute('aria-pressed', i + 1 === n); }); $('nv').textContent = nVoci(); bozzaPiuTardi(); },
+    usaDoppio(b) { const p = copia(gioc(b.dataset.id)); F = { tipo: 'oss', lk: F.lk, da: F.da, p, o: Object.assign(F.o, { pid: p.id }), sporco: true }; disegna(); bozzaPiuTardi(); },
+    async annulla() { if (F.sporco && !confirm('Uscire senza salvare? Quello che hai scritto si perde.')) return; const sp = F.sporco, v = F.da && F.da.n !== 'form' ? F.da : { n: 'lista' }; F.sporco = false; if (sp) await viaBozza(); esciModulo(v); },
+    dettaNota(b) { const era = voce && voce.b === b; fermaVoce(); if (era) return; if (E && E.rec) try { E.rec.abort(); } catch (e) {} voce = { b, t: b.closest('.fld').querySelector('textarea'), vuoti: 0 }; b.textContent = '■ Ferma'; b.classList.add('primary'); b.setAttribute('aria-pressed', 'true'); ascolta(voce); },
+    salva, pdfGioc() { pdf(pagGiocatore(gioc(V.id)), 'Scouting_' + nome(gioc(V.id))); }, pdfElenco() { pdf(pagElenco(filtrati()), 'Scouting_elenco'); }
+  };
+  function ruoloCambiato() { $('ruoli').innerHTML = chipRuolo(); if (F.o) { $('voci').innerHTML = vociModulo(); } bozzaPiuTardi(); }
+  $('vista').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && AZ[b.dataset.a]) AZ[b.dataset.a](b); });
+  $('vista').addEventListener('input', e => { const t = e.target; if (voce && e.isTrusted && t === voce.t) fermaVoce();
+    if (t.id === 'q') { filtri.q = t.value; return disegnaElenco(); }
+    if (t.dataset.p && F) { if (/^(anno|altezza|peso)$/.test(t.dataset.p)) t.value = t.value.replace(/\D/g, ''); F.p[t.dataset.p] = t.value; t.classList.remove('err'); if (/cognome|^nome/.test(t.dataset.p)) cercaDoppio(); bozzaPiuTardi(); }
+    else if (t.dataset.o && F) { F.o[t.dataset.o] = t.value; bozzaPiuTardi(); } });
+  $('vista').addEventListener('change', e => { const t = e.target;
+    if (t.id === 'fcons') { filtri.cons = t.value; disegnaElenco(); } else if (t.id === 'ford') { filtri.ord = t.value; disegnaElenco(); }
+    else if ('prec' in t.dataset) { F.p.ruolo = t.value || GEN[gruppo(F.p.ruolo)] || ''; ruoloCambiato(); }
+    else if (t.dataset.cfr) { if (t.checked && confronto.size >= 3) { t.checked = false; return toast('Al massimo tre osservazioni'); } confronto[t.checked ? 'add' : 'delete'](t.dataset.cfr); $('btnCfr').disabled = confronto.size < 2; $('btnCfr').textContent = 'Confronta ' + (confronto.size || ''); } });
+  $('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) apriFile(f); });
+
+  // ---------- campo con le pedine (Shadow Team e Distinte) ----------
+  const MODULI = { 11: ['4-3-3', '4-4-2', '4-2-3-1', '4-3-1-2', '4-1-4-1', '3-5-2', '3-4-3', '3-4-1-2', '5-3-2', '4-1-2-1-2'], 9: ['3-3-2', '3-2-3', '3-4-1', '2-3-3', '2-4-2'], 7: ['3-2-1', '2-3-1', '3-1-2', '2-1-2-1', '2-2-2'], 5: ['2-2', '1-2-1', '2-1-1', '3-1', '1-1-2'] };
+  const TUTTIMOD = Object.values(MODULI).flat();
+  const nPosti = m => m.split('-').reduce((a, b) => a + +b, 1);
+  // coordinate % dei posti: 0 = portiere, poi linea per linea da sinistra a destra
+  function posti(m) { const l = m.split('-').map(Number), o = [[50, 90]]; l.forEach((c, i) => { const y = 73 - i * (55 / Math.max(1, l.length - 1)); for (let k = 0; k < c; k++) o.push([c === 1 ? 50 : c === 2 ? 34 + k * 32 : 13 + k * 74 / (c - 1), y]); }); return o; }
+  const DC = 'Difensore centrale', CC = 'Centrocampista centrale', AC = 'Attaccante centrale';
+  const LINEE = { D5: ['Quinto sx', DC, DC, DC, 'Quinto dx'], D4: ['Terzino sx', DC, DC, 'Terzino dx'], D3: ['Braccetto sx', DC, 'Braccetto dx'], D2: [DC, DC], D1: [DC], C5: ['Quinto sx', 'Mezzala sx', 'Play', 'Mezzala dx', 'Quinto dx'], C4: ['Esterno sx', CC, CC, 'Esterno dx'], C3: ['Mezzala sx', 'Play', 'Mezzala dx'], C2: [CC, CC], C1: ['Play'], T3: ['Ala sx', 'Trequartista', 'Ala dx'], T2: ['Trequartista', 'Trequartista'], T1: ['Trequartista'], A3: ['Ala sx', AC, 'Ala dx'], A2: [AC, AC], A1: [AC] };
+  const vicini = (a, b) => Math.hypot((a[0] - b[0]) * .6, a[1] - b[1]);
+  const punto = (c, i) => (c.pos && c.pos[i]) || posti(c.modulo)[i] || [50, 50];
+  // il ruolo viene dal posto del modulo; se la pedina è stata trascinata, dal punto in cui sta
+  function ruoloPosto(c, i) {
+    if (!(c.pos && c.pos[i])) { if (i === 0) return 'Portiere'; const l = c.modulo.split('-').map(Number); let k = i - 1; for (let q = 0; q < l.length; q++) { if (k < l[q]) { const r = (LINEE[(q === 0 ? 'D' : q === l.length - 1 ? 'A' : l.length > 3 && q === l.length - 2 ? 'T' : 'C') + l[q]] || [])[k]; if (r) return r; break; } k -= l[q]; } }
+    const p = punto(c, i); return ['Portiere', 'Terzino sx', 'Terzino dx', DC, 'Quinto sx', 'Quinto dx', 'Mezzala sx', 'Mezzala dx', CC, 'Trequartista', 'Ala sx', 'Ala dx', AC].sort((a, b) => vicini(PUNTI[a], p) - vicini(PUNTI[b], p))[0];
+  }
+  // quanto un giocatore è adatto a un posto (più basso = più adatto)
+  const adatto = (p, c, i) => { const por = ruoloPosto(c, i) === 'Portiere'; return Math.min(...[p.ruolo, p.ruolo2].filter(Boolean).map((r, k) => vicini(PUNTI[r] || [50, 50], punto(c, i)) + k * 4 + ((gruppo(r) === 'POR') !== por ? 200 : 0)), p.ruolo ? 999 : 100); };
+  // cambio di modulo: il portiere resta, gli altri vanno al posto libero più vicino; [indice vecchio → indice nuovo o null]
+  function trasloca(c, occupati, nuovo) {
+    const P = posti(nuovo), presi = new Set(), dove = {}; if (occupati.includes(0)) { dove[0] = 0; presi.add(0); }
+    occupati.filter(i => i).flatMap(i => P.map((q, j) => ({ i, j, d: vicini(punto(c, i), q) })).filter(x => x.j)).sort((a, b) => a.d - b.d).forEach(x => { if (dove[x.i] == null && !presi.has(x.j)) { dove[x.i] = x.j; presi.add(x.j); } });
+    return dove;
+  }
+  const menuModulo = m => `<select class="in" data-modulo aria-label="Modulo">${Object.keys(MODULI).sort((a, b) => b - a).map(n => `<optgroup label="A ${n}">${MODULI[n].map(x => `<option${x === m ? ' selected' : ''}>${x}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const LN = '<i style="left:25%;right:25%;bottom:-2px;height:17%"></i><i style="left:38%;right:38%;bottom:-2px;height:6%"></i><i style="left:25%;right:25%;top:-2px;height:17%"></i><i style="left:38%;right:38%;top:-2px;height:6%"></i><i style="left:-2px;right:-2px;top:50%;height:0;border-width:2px 0 0"></i><i style="left:39%;right:39%;top:40.6%;bottom:40.6%;border-radius:50%"></i>';
+  const INT = ['Nessuno', 'Interessante', 'Da seguire', 'Segnalato'], INTC = ['', '#e0b400', '#1e9e55', '#d43d3d'];
+
+  // E = squadra o distinta aperta; ogni modifica va da sola nell'archivio
+  let E = null, te = null;
+  const Campo = () => E.k === 'sq' ? E.x : E.x.tempi[E.t][E.lato];
+  const G = id => E.x.giocatori.find(g => g.id === id);
+  const occ = i => E.k === 'sq' ? ((E.x.slots[i] || [])[0] || null) : Campo().posti[i];
+  const stato = (t, err) => { const s = $('stato'); if (s) { s.textContent = t; s.classList.toggle('giu', !!err); } };
+  function cambiato() { E.sporco = true; stato('Salvo…'); clearTimeout(te); te = setTimeout(salvaE, 400); }
+  async function salvaE() {
+    clearTimeout(te); const e = E; if (!e || !e.sporco) return; e.sporco = false;
+    const x = copia(e.x); x.mod = Date.now(); const conta = !e.contato; e.contato = true;
+    const tab = e.k === 'sq' ? 'squadre' : 'distinte', j = A[tab].findIndex(y => y.id === x.id); if (j < 0) A[tab].push(x); else A[tab][j] = x;
+    try { await scrivi({ [tab]: [x] }, conta); if (E === e) { if (!e.sporco) stato('Salvato sul dispositivo'); } else if (V.n !== 'form' && V.n !== 'di' && V.n !== 'sq') disegna(); }
+    catch (err) { e.sporco = true; e.contato = false; if (E !== e) { errScrittura(err); E = e; V = { n: e.k, id: e.x.id }; disegna(); } stato('Non salvato: lo spazio è finito o il browser lo impedisce', 1); }
+  }
+  function lasciaE() { if (!E) return; if (E.rec) try { E.rec.abort(); } catch (x) {} salvaE(); E = null; }
+  const nuovaSq = () => ({ id: nuovoId(), creato: Date.now(), mod: 0, nome: 'Shadow Team', modulo: '4-3-3', slots: {}, pos: {}, note: '' });
+  const campoVuoto = m => ({ modulo: m, posti: Array(nPosti(m)).fill(null), pos: {} });
+  const nuovaDi = () => ({ id: nuovoId(), creato: Date.now(), mod: 0, data: oggi(), squadraA: '', squadraB: '', evento: '', categoria: '', scout: (A.meta && A.meta.scout) || '', note: '', giocatori: [], tempi: [{ A: campoVuoto('4-3-3'), B: campoVuoto('4-3-3') }] });
+  // apre la voce indicata da V; false se non esiste più
+  function apriE() { if (E && E.x.id === V.id) return true; lasciaE(); const x = (V.n === 'sq' ? A.squadre : A.distinte).find(y => y.id === V.id); if (!x) return false; E = { k: V.n, x: copia(x), lato: V.lato || 'A', t: 0, foglio: null }; return true; }
+  function apriNuova(k) { lasciaE(); const x = k === 'sq' ? nuovaSq() : nuovaDi(); E = { k, x, lato: 'A', t: 0, foglio: null }; vai({ n: k, id: x.id }); }
+  function elimina(id) { if (E.k === 'sq') { Object.keys(E.x.slots).forEach(k => { E.x.slots[k] = E.x.slots[k].filter(p => p !== id); if (!E.x.slots[k].length) { delete E.x.slots[k]; delete E.x.pos[k]; } }); } }
+  const togli = (c, gid) => { const i = c.posti.indexOf(gid); if (i >= 0) { c.posti[i] = null; delete c.pos[i]; } };
+
+  function pedine() {
+    const c = Campo(), P = posti(c.modulo);
+    return P.map((_, i) => { const q = punto(c, i), o = occ(i), r = ruoloPosto(c, i); let num = '+', nm = '', b = '', col = '';
+      if (o && E.k === 'sq') { const p = gioc(o), v = p && ossDi(p.id).find(y => y.voto != null), al = E.x.slots[i].length - 1; num = v ? dec(v.voto) : sigla(p && p.ruolo); nm = p ? p.cognome : '?'; b = al ? '+' + al : ''; }
+      else if (o) { const g = G(o); num = g.num || '–'; nm = g.nome; col = INTC[g.int]; b = g.pid ? '✓' : ''; }
+      const sel = E.foglio && E.foglio.i === i;
+      return `<button type="button" class="ped${o ? '' : ' vuota'}${sel ? ' on' : ''}" data-a="ped" data-i="${i}" style="left:${q[0]}%;top:${q[1]}%" aria-label="${esc(r)}: ${o ? esc(nm) : 'posto libero'}"><span class="pc"${col ? ` style="border-color:${col};box-shadow:0 0 0 2px ${col}"` : ''}>${esc(num)}${b ? `<em>${b}</em>` : ''}</span><span class="pn">${o ? esc(nm) : sigla(r)}</span></button>`; }).join('');
+  }
+  function disegnaCampo() { if (!$('pitch')) return; $('peds').innerHTML = pedine(); const c = Campo(); $('comeMod').hidden = !Object.keys(c.pos).length; $('lato2').innerHTML = E.k === 'sq' ? pancaSq() : elencoDi(); }
+  function disegnaFoglio() { const f = $('foglio'); f.innerHTML = !E.foglio ? '' : E.k === 'sq' ? foglioSq() : foglioDi(); f.hidden = !E.foglio; $('peds').querySelectorAll('.ped').forEach(p => p.classList.toggle('on', !!E.foglio && +p.dataset.i === E.foglio.i)); }
+  const blocco = piede => `<div class="campogr"><div><div class="pitch" id="pitch">${LN}<div id="peds"></div><div class="foglio" id="foglio" hidden></div></div><div class="bar" style="justify-content:space-between;max-width:470px;margin:6px auto 0"><span class="muted small">${piede}</span><button class="link" id="comeMod" data-a="comeMod" hidden>Come il modulo</button></div></div><div id="lato2"></div></div>`;
+  const testaF = (t, s) => `<div class="fh"><div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div><button type="button" class="fx" data-a="chiudiF" aria-label="Chiudi">✕</button></div>`;
+
+  // ---------- Shadow Team ----------
+  const nav = a => `<nav class="nav" aria-label="Sezioni">${[['lista', 'Giocatori'], ['squadre', 'Shadow Team'], ['distinte', 'Distinte']].map(([k, t]) => `<button data-a="vaiA" data-v="${k}"${a === k ? ' aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+  const perMod = l => l.slice().sort((a, b) => b.mod - a.mod);
+  function vSquadre() {
+    return nav('squadre') + `<div class="bar" style="margin-bottom:14px"><button class="btn primary" data-a="nuovaSq">＋ Nuovo Shadow Team</button></div><div class="lista">${A.squadre.length ? perMod(A.squadre).map(s => { const n = Object.keys(s.slots).length; return `<button class="gio" data-a="apriSq" data-id="${esc(s.id)}"><span class="ruo">${s.modulo.length > 5 ? 'A ' + nPosti(s.modulo) : s.modulo}</span><span style="min-width:0"><b>${esc(s.nome) || 'Senza nome'}</b><span class="sq">${s.modulo}</span></span><span class="muted">${n}/${nPosti(s.modulo)}</span></button>`; }).join('') : '<div class="vuoto"><b>Nessuno Shadow Team</b>È la squadra ideale fatta con i giocatori che hai osservato: un titolare e le alternative per ogni posto.</div>'}</div>`;
+  }
+  const inSq = s => new Set(Object.values(s.slots).flat());
+  const vSq = () => `<div class="bar" style="margin-bottom:12px"><button class="link" data-a="indietro">${IND}</button><span class="muted small" id="stato" role="status">${E.contato || E.x.mod ? 'Salvato sul dispositivo' : ''}</span><span class="sp"></span><button class="btn ghost" data-a="pdfSq">PDF</button></div>
+    <section class="card"><div class="grid">${casE('nome', 'Nome')}<label class="fld"><span>Modulo</span>${menuModulo(E.x.modulo)}</label></div></section>
+    <section class="card">${blocco('Tocca un posto per scegliere, trascina per spostare')}</section>
+    <section class="card">${casE('note', 'Note', 1)}</section><button class="link" style="color:#b3261e" data-a="viaE">Elimina Shadow Team</button>`;
+  const casE = (k, t, area, extra) => area ? campoNota('e', k, t, E.x[k]) : `<label class="fld"><span>${t}</span><input class="in" data-e="${k}" value="${esc(E.x[k] || '')}" autocomplete="off" ${extra || ''}></label>`;
+  const rigaG = (p, az, dx) => `<button type="button" class="rg" data-a="${az}" data-id="${esc(p.id)}"><i>${sigla(p.ruolo)}</i><span><b>${esc(nome(p))}</b><small>${[p.anno, esc(p.squadra)].filter(Boolean).join(' · ')}</small></span>${dx || ''}</button>`;
+  const votoDi = p => { const o = ossDi(p.id).find(x => x.voto != null); return `<strong>${o ? dec(o.voto) : '–'}</strong>`; };
+  function pancaSq() {
+    if (!A.giocatori.length) return '<p class="vuoto"><b>Archivio vuoto</b>Aggiungi prima i giocatori osservati.</p>';
+    const f = inSq(E.x), l = A.giocatori.filter(p => !f.has(p.id)).sort((a, b) => 'PORDIFCENATT'.indexOf(gruppo(a.ruolo) || 'ZZZ') - 'PORDIFCENATT'.indexOf(gruppo(b.ruolo) || 'ZZZ') || nome(a).localeCompare(nome(b), 'it'));
+    return `<h3>Osservati (${l.length})</h3><p class="muted small" style="margin:0 0 8px">Un tocco e il giocatore va nel posto più adatto al suo ruolo.</p><div class="rgl">${l.map(p => rigaG(p, 'auto', votoDi(p))).join('') || '<p class="muted">Sono già tutti in squadra.</p>'}</div>`;
+  }
+  function foglioSq() {
+    const i = E.foglio.i, l = E.x.slots[i] || [], r = ruoloPosto(E.x, i);
+    if (!l.length || E.foglio.agg) { const f = inSq(E.x), s = A.giocatori.filter(p => !f.has(p.id)).map(p => [p, adatto(p, E.x, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+      return testaF(l.length ? 'Aggiungi un’alternativa' : 'Chi va in questo posto?', r + ' · prima i più adatti') + `<div class="fl">${s.map(p => rigaG(p, 'metti', votoDi(p))).join('') || '<p class="muted">Nessun altro giocatore nell’archivio.</p>'}</div>`; }
+    return testaF(r, l.length > 1 ? 'Il primo è il titolare' : 'Titolare') + `<div class="fl">${l.map((id, k) => { const p = gioc(id); return p ? `<div class="rg"><i>${k + 1}</i><span><b>${esc(nome(p))}</b><small>${[sigla(p.ruolo), p.anno, esc(p.squadra)].filter(Boolean).join(' · ')}</small></span>${votoDi(p)}</div><div class="bar azr">${k ? `<button class="link" data-a="titolare" data-id="${esc(id)}">Fai titolare</button>` : ''}<button class="link" data-a="gioc" data-id="${esc(id)}">Scheda</button><button class="link" style="color:#b3261e" data-a="fuoriSq" data-id="${esc(id)}">Togli</button></div>` : ''; }).join('')}<button class="btn" style="width:100%" data-a="alternativa">＋ Alternativa</button></div>`;
+  }
+
+  // ---------- Distinte ----------
+  const titDi = d => [d.squadraA, d.squadraB].filter(Boolean).join(' - ') || 'Partita senza nome';
+  const tempiG = (d, g) => d.tempi.flatMap((t, k) => { const i = t[g.lato].posti.indexOf(g.id); return i < 0 ? [] : [[k, ruoloPosto(t[g.lato], i)]]; });
+  function ruoloG(d, g) { const m = new Map(); tempiG(d, g).forEach(([k, r]) => m.set(r, (m.get(r) || []).concat(k + 1))); return [...m].map(([r, k]) => m.size > 1 ? `${r} (${k.map(n => n + '°').join(', ')})` : r).join(', '); }
+  function vDistinte() {
+    const l = A.distinte.slice().sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.mod - a.mod);
+    return nav('distinte') + `<div class="bar" style="margin-bottom:14px"><button class="btn primary" data-a="nuovaDi">＋ Nuova distinta</button></div><div class="lista">${l.length ? l.map(d => { const s = d.giocatori.filter(g => g.int); return `<button class="gio" data-a="apriDi" data-id="${esc(d.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span style="min-width:0"><b>${esc(titDi(d))}</b><span class="sq">${[dataIt(d.data), esc(d.evento)].filter(Boolean).join(' · ')}</span></span><span class="muted">${d.giocatori.length}</span><span class="sotto"><span>${s.length ? s.map(g => `<i class="pallo" style="background:${INTC[g.int]}"></i>${esc(g.nome)}`).slice(0, 4).join(' &nbsp;') + (s.length > 4 ? ' +' + (s.length - 4) : '') : 'Nessuno segnato'}</span></span></button>`; }).join('') : '<div class="vuoto"><b>Nessuna distinta</b>Scrivi le due formazioni mentre guardi la partita e segna chi ti ha colpito: da lì crei la sua scheda.</div>'}</div>`;
+  }
+  const nomeLato = l => E.x['squadra' + l] || (l === 'A' ? 'Prima squadra' : 'Seconda squadra');
+  function vDi() { const d = E.x;
+    return `<div class="bar" style="margin-bottom:12px"><button class="link" data-a="indietro">${IND}</button><span class="muted small" id="stato" role="status">${E.contato || d.mod ? 'Salvato sul dispositivo' : ''}</span><span class="sp"></span><button class="btn ghost" data-a="pdfDi">PDF</button></div>
+    <section class="card"><div class="grid">${casE('squadraA', 'Prima squadra', 0, 'autocapitalize="words" placeholder="es. Virtus"')}${casE('squadraB', 'Seconda squadra', 0, 'autocapitalize="words" placeholder="es. Aurora"')}${casE('data', 'Data', 0, 'type="date"')}${casE('evento', 'Competizione', 0, 'placeholder="es. Campionato U15"')}</div></section>
+    <section class="card"><div class="bar" style="margin-bottom:10px" id="latiT"></div><div class="bar" style="margin-bottom:12px" id="tempiT"></div>${blocco('Tocca un posto e scrivi numero e cognome')}</section>
+    <section class="card">${casE('note', 'Note sulla gara', 1)}</section><button class="link" style="color:#b3261e" data-a="viaE">Elimina distinta</button>`; }
+  function schedeDi() { const d = E.x; $('latiT').innerHTML = ['A', 'B'].map(l => `<button class="ch${E.lato === l ? ' on' : ''}" data-a="lato" data-v="${l}" aria-pressed="${E.lato === l}">${esc(nomeLato(l))} · ${d.giocatori.filter(g => g.lato === l).length}</button>`).join('');
+    $('tempiT').innerHTML = d.tempi.map((_, k) => `<button class="ch${E.t === k ? ' on' : ''}" data-a="tempo" data-v="${k}" aria-pressed="${E.t === k}">${k + 1}° tempo</button>`).join('') + (d.tempi.length < 6 ? '<button class="link" data-a="piuTempo">＋ Tempo</button>' : '') + (d.tempi.length > 1 ? '<button class="link" style="color:#b3261e" data-a="menoTempo">Elimina tempo</button>' : '') + `<span class="sp"></span><span style="width:150px">${menuModulo(Campo().modulo)}</span>`; }
+  function elencoDi() { const c = Campo(), l = E.x.giocatori.filter(g => g.lato === E.lato), ord = g => { const i = c.posti.indexOf(g.id); return i < 0 ? 99 : i; };
+    return `<h3>${esc(nomeLato(E.lato))} (${l.length})</h3><div class="rgl">${l.slice().sort((a, b) => ord(a) - ord(b) || (+a.num || 99) - (+b.num || 99)).map(g => `<button type="button" class="rg" data-a="apriG" data-id="${esc(g.id)}"><i>${esc(g.num || '–')}</i><span><b>${esc(g.nome)}</b><small>${ruoloG(E.x, g) || 'Panchina'}${g.pid ? ' · in archivio' : ''}</small></span>${g.int ? `<span class="giud" style="--c:${INTC[g.int]}" title="${INT[g.int]}"></span>` : ''}</button>`).join('') || '<p class="muted">Ancora nessuno.</p>'}</div><button class="btn ghost" style="margin-top:8px" data-a="panchina">＋ Giocatore in panchina</button>`; }
+  function foglioDi() {
+    const f = E.foglio, c = Campo(), g = f.gid && G(f.gid);
+    if (!g) { const l = E.x.giocatori.filter(x => x.lato === E.lato && !c.posti.includes(x.id));
+      return testaF(f.i == null ? 'In panchina' : ruoloPosto(c, f.i), esc(nomeLato(E.lato)) + ' · ' + (E.t + 1) + '° tempo') + `<div class="fl"><div class="svelto"><input class="in" id="nNum" inputmode="numeric" maxlength="3" placeholder="N°" aria-label="Numero" autocomplete="off"><input class="in" id="nNome" placeholder="Cognome" aria-label="Cognome" autocapitalize="words" autocomplete="off" enterkeyhint="next">${voceOk() ? '<button type="button" class="btn" data-a="detta" aria-label="Detta numero e cognome" id="mic">🎙</button>' : ''}<button type="button" class="btn primary" data-a="aggG">OK</button></div>${f.i != null && l.length ? `<h3>Già scritti</h3>${l.map(x => `<button type="button" class="rg" data-a="rimetti" data-id="${esc(x.id)}"><i>${esc(x.num || '–')}</i><span><b>${esc(x.nome)}</b></span></button>`).join('')}` : ''}</div>`; }
+    const p = g.pid && gioc(g.pid), sim = p ? [] : simili(g);
+    return testaF(esc(g.nome) || 'Senza nome', ruoloG(E.x, g) || 'Panchina') + `<div class="fl"><div class="svelto"><input class="in" data-g="num" inputmode="numeric" maxlength="3" value="${esc(g.num)}" aria-label="Numero"><input class="in" data-g="nome" value="${esc(g.nome)}" aria-label="Cognome" autocapitalize="words" autocomplete="off"></div>
+      <h3>Interesse</h3><div class="chips">${INT.map((t, k) => `<button type="button" class="ch cons${g.int === k ? ' on' : ''}" style="--c:${INTC[k] || '#666'}" data-a="int" data-v="${k}" aria-pressed="${g.int === k}">${t}</button>`).join('')}</div>
+      <h3>Nell’archivio</h3>${p ? `<p style="margin:0">${esc(nome(p))}${p.squadra ? ' (' + esc(p.squadra) + ')' : ''}</p><div class="bar"><button class="btn" data-a="ossDaDi">＋ Osservazione</button><button class="link" data-a="gioc" data-id="${esc(p.id)}">Scheda</button><button class="link" data-a="scollega">Scollega</button></div>` : sim.map(x => rigaG(x, 'collega', '<strong class="small">Collega</strong>')).join('') + '<button class="btn" data-a="creaDaDi">Crea la sua scheda</button>'}
+      <div class="bar" style="margin-top:12px">${c.posti.includes(g.id) ? '<button class="link" data-a="inPanca">Metti in panchina</button>' : ''}<button class="link" style="color:#b3261e" data-a="viaG">Elimina dalla distinta</button></div></div>`;
+  }
+  // schede con lo stesso cognome, prima quelle della stessa squadra
+  function simili(g) { const n = norm(g.nome), sq = norm(E.x['squadra' + g.lato]); if (!n) return []; return A.giocatori.filter(p => { const c = norm(p.cognome); return c === n || n.startsWith(c + ' ') || norm(nome(p)) === n || norm((p.nome || '') + ' ' + p.cognome) === n; }).sort((a, b) => (norm(b.squadra) === sq) - (norm(a.squadra) === sq)).slice(0, 3); }
+  const maiusc = s => s.trim().replace(/\s+/g, ' ').replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+  function aggiungiG() {
+    const n = maiusc($('nNome').value).slice(0, 60), num = $('nNum').value.replace(/\D/g, '').slice(0, 3), f = E.foglio, c = Campo(); if (!n) { $('nNome').focus(); return toast('Scrivi il cognome'); }
+    let g = E.x.giocatori.find(x => x.lato === E.lato && norm(x.nome) === norm(n) && (!num || !x.num || x.num === num));
+    if (g && num) g.num = num; if (!g) { g = { id: nuovoId(), lato: E.lato, num, nome: n, int: 0, pid: '' }; E.x.giocatori.push(g); }
+    if (f.i != null) { togli(c, g.id); c.posti[f.i] = g.id; const N = c.posti.length; let j = null; for (let k = 1; k < N; k++) { const q = (f.i + k) % N; if (!c.posti[q]) { j = q; break; } } E.foglio = j == null ? null : { i: j }; }
+    cambiato(); disegnaCampo(); schedeDi();
+    // si tengono le stesse caselle, così su iPad la tastiera non si chiude
+    if (!E.foglio) { document.activeElement.blur(); return disegnaFoglio(); }
+    const t = $('foglio').querySelector('.fh b'); if (E.foglio.i != null) t.textContent = ruoloPosto(c, E.foglio.i); $('nNum').value = $('nNome').value = ''; $('nNum').focus({ preventScroll: true });
+  }
+  // dettatura: «sette Esposito», «numero 23 De Luca», «Esposito 7»
+  const UN = ['', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'], NUMERI = new Map(UN.map((u, n) => [u, n]).slice(1));
+  ['venti', 'trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'].forEach((d, q) => UN.slice(0, 10).forEach((u, n) => NUMERI.set((n === 1 || n === 8 ? d.slice(0, -1) : d) + u, (q + 2) * 10 + n)));
+  function leggiDettato(s) { let p = s.replace(/[.,;:!?]/g, ' ').split(/\s+/).filter(Boolean), num = ''; const nd = x => { const t = norm(x); return /^\d{1,3}$/.test(t) ? t : NUMERI.has(t) ? String(NUMERI.get(t)) : ''; }, et = x => /^(numero|maglia|n|n°|il|col)$/i.test(x || '');
+    while (et(p[0])) p.shift(); if (nd(p[0])) num = nd(p.shift()); else if (p.length > 1 && nd(p[p.length - 1])) { num = nd(p.pop()); while (et(p[p.length - 1])) p.pop(); } return { num, nome: maiusc(p.join(' ')) }; }
+
+  // ---------- comandi di Shadow Team e Distinte ----------
+  const ridis = () => { cambiato(); disegnaCampo(); disegnaFoglio(); if (E.k === 'di') schedeDi(); };
+  const chiudiF = () => { E.foglio = null; disegnaFoglio(); };
+  let finitoTrasc = 0;
+  Object.assign(AZ, {
+    vaiA(b) { vai({ n: b.dataset.v }); }, nuovaSq() { apriNuova('sq'); }, nuovaDi() { apriNuova('di'); },
+    apriSq(b) { vai({ n: 'sq', id: b.dataset.id }); }, apriDi(b) { vai({ n: 'di', id: b.dataset.id, lato: b.dataset.lato }); },
+    async viaE() { const n = E.k === 'sq' ? `lo Shadow Team «${E.x.nome}»` : `la distinta «${titDi(E.x)}»`; if (!confirm(`Eliminare ${n}? Non si può annullare.`)) return; clearTimeout(te); const e = E, k = e.k; try { await scrivi({ [k === 'sq' ? 'viaSquadre' : 'viaDistinte']: [e.x.id] }, true); } catch (x) { return errScrittura(x); } e.sporco = false; E = null; vai({ n: k === 'sq' ? 'squadre' : 'distinte' }, true); toast('Eliminato'); },
+    ped(b) { if (Date.now() - finitoTrasc < 350) return; const i = +b.dataset.i; if (E.foglio && E.foglio.i === i) return chiudiF(); E.foglio = { i, gid: E.k === 'di' ? occ(i) : null }; disegnaFoglio(); if ($('nNum')) $('nNum').focus({ preventScroll: true }); },
+    chiudiF, comeMod() { Campo().pos = {}; ridis(); },
+    auto(b) { const p = gioc(b.dataset.id), n = nPosti(E.x.modulo), l = Array.from({ length: n }, (_, i) => [i, adatto(p, E.x, i)]).sort((a, c) => a[1] - c[1]), lib = l.find(x => !E.x.slots[x[0]]), mio = lib && lib[1] < Math.max(30, l[0][1] + 12) ? lib[0] : l[0][0]; (E.x.slots[mio] = E.x.slots[mio] || []).push(p.id); ridis(); toast(`${p.cognome}: ${ruoloPosto(E.x, mio)}${E.x.slots[mio].length > 1 ? ', alternativa' : ''}`); },
+    metti(b) { const i = E.foglio.i; (E.x.slots[i] = E.x.slots[i] || []).push(b.dataset.id); E.foglio = E.foglio.agg ? { i } : null; ridis(); },
+    titolare(b) { const l = E.x.slots[E.foglio.i]; l.splice(l.indexOf(b.dataset.id), 1); l.unshift(b.dataset.id); ridis(); }, alternativa() { E.foglio.agg = true; disegnaFoglio(); },
+    fuoriSq(b) { const i = E.foglio.i; elimina(b.dataset.id); if (!E.x.slots[i]) E.foglio = null; ridis(); },
+    lato(b) { E.lato = b.dataset.v; E.foglio = null; schedeDi(); disegnaCampo(); disegnaFoglio(); }, tempo(b) { E.t = +b.dataset.v; E.foglio = null; schedeDi(); disegnaCampo(); disegnaFoglio(); },
+    async piuTempo() { const r = await finestra('Nuovo tempo', '<p>Come comincia?</p>', [['uguale', 'Stessi giocatori', 'primary'], ['vuoto', 'Campo vuoto', ''], ['', 'Annulla', 'ghost']]); if (!r || !E) return; const u = E.x.tempi[E.x.tempi.length - 1]; E.x.tempi.push(r === 'uguale' ? copia(u) : { A: campoVuoto(u.A.modulo), B: campoVuoto(u.B.modulo) }); E.t = E.x.tempi.length - 1; E.foglio = null; ridis(); },
+    menoTempo() { if (!confirm(`Eliminare il ${E.t + 1}° tempo? I giocatori restano nell’elenco.`)) return; E.x.tempi.splice(E.t, 1); E.t = Math.max(0, E.t - 1); E.foglio = null; ridis(); },
+    apriG(b) { const i = Campo().posti.indexOf(b.dataset.id); E.foglio = { i: i < 0 ? null : i, gid: b.dataset.id }; disegnaFoglio(); $('pitch').scrollIntoView({ block: 'nearest' }); },
+    panchina() { E.foglio = { i: null }; disegnaFoglio(); $('pitch').scrollIntoView({ block: 'nearest' }); $('nNum').focus({ preventScroll: true }); }, aggG: aggiungiG,
+    rimetti(b) { togli(Campo(), b.dataset.id); Campo().posti[E.foglio.i] = b.dataset.id; E.foglio = null; ridis(); }, int(b) { G(E.foglio.gid).int = +b.dataset.v; ridis(); },
+    collega(b) { G(E.foglio.gid).pid = b.dataset.id; ridis(); }, scollega() { G(E.foglio.gid).pid = ''; ridis(); },
+    inPanca() { togli(Campo(), E.foglio.gid); E.foglio = null; ridis(); },
+    viaG() { const g = G(E.foglio.gid); if (!confirm(`Eliminare ${g.nome} dalla distinta?`)) return; E.x.tempi.forEach(t => togli(t[g.lato], g.id)); E.x.giocatori = E.x.giocatori.filter(x => x !== g); E.foglio = null; ridis(); },
+    async creaDaDi() { const d = E.x, g = G(E.foglio.gid), t = tempiG(d, g)[0]; await salvaE(); if (E && E.sporco) return; const lk = { di: d.id, g: g.id, lato: g.lato }; apriModulo('nuovo', null, null, { p: { cognome: g.nome, squadra: d['squadra' + g.lato], ruolo: t ? t[1] : '' }, o: { data: d.data, partita: d.squadraA || d.squadraB ? titDi(d) : '', evento: d.evento, scout: d.scout }, lk }); cercaDoppio(); },
+    async ossDaDi() { const d = E.x, p = gioc(G(E.foglio.gid).pid); await salvaE(); if (E && E.sporco) return; apriModulo('oss', p, null, { o: { data: d.data, partita: d.squadraA || d.squadraB ? titDi(d) : '', evento: d.evento, scout: d.scout } }); },
+    detta() { fermaVoce(); const SR = voceOk(); if (E.rec) return E.rec.stop(); const r = new SR(), e = E; e.rec = r; r.lang = 'it-IT'; r.interimResults = false; $('mic').classList.add('primary');
+      r.onresult = x => { if (E !== e || !$('nNome')) return; const d = leggiDettato(Array.from(x.results).map(y => y[0].transcript).join(' ')); if (d.num) $('nNum').value = d.num; if (d.nome) $('nNome').value = d.nome; };
+      r.onerror = x => toast(/not-allowed/.test(x.error) ? 'Microfono non autorizzato' : 'Non ho sentito nulla: riprova'); r.onend = () => { e.rec = null; if ($('mic')) $('mic').classList.remove('primary'); }; try { r.start(); } catch (x) { e.rec = null; } },
+    pdfSq() { pdf(pagSq(E.x), 'ShadowTeam_' + E.x.nome); }, pdfDi() { pdf(pagDi(E.x), 'Distinta_' + titDi(E.x)); }
+  });
+  $('vista').addEventListener('input', e => { const t = e.target; if (!E) return; if (t.dataset.e) { E.x[t.dataset.e] = t.value; cambiato(); if (/^squadra/.test(t.dataset.e)) { schedeDi(); $('lato2').innerHTML = elencoDi(); } } else if (t.dataset.g) { if (t.dataset.g === 'num') t.value = t.value.replace(/\D/g, ''); G(E.foglio.gid)[t.dataset.g] = t.value; cambiato(); disegnaCampo(); } });
+  $('vista').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.id === 'nNum') { e.preventDefault(); $('nNome').focus(); } else if (e.target.id === 'nNome') { e.preventDefault(); aggiungiG(); } });
+  $('vista').addEventListener('change', e => { if (!E || !('modulo' in e.target.dataset)) return; const m = e.target.value, c = Campo();
+    if (E.k === 'sq') { const oc = Object.keys(c.slots).map(Number), d = trasloca(c, oc, m), n = {}, P = posti(m); oc.forEach(i => { const j = d[i] != null ? d[i] : P.map((q, k) => [k, vicini(punto(c, i), q)]).filter(x => x[0]).sort((a, b) => a[1] - b[1])[0][0]; n[j] = (n[j] || []).concat(c.slots[i]); }); c.slots = n; }
+    else { const oc = c.posti.map((x, i) => x ? i : -1).filter(i => i >= 0), d = trasloca(c, oc, m), n = Array(nPosti(m)).fill(null); oc.forEach(i => { if (d[i] != null) n[d[i]] = c.posti[i]; }); c.posti = n; }
+    c.modulo = m; c.pos = {}; E.foglio = null; ridis(); });
+  // trascinare una pedina: si sposta; sopra un altro posto: si scambia
+  let tr = null; const pct = e => { const r = $('pitch').getBoundingClientRect(); return [Math.max(5, Math.min(95, (e.clientX - r.left) / r.width * 100)), Math.max(5, Math.min(94, (e.clientY - r.top) / r.height * 100))]; };
+  $('vista').addEventListener('pointerdown', e => { const b = e.target.closest('.ped'); if (!b || b.classList.contains('vuota') || !E) return; tr = { b, i: +b.dataset.i, x: e.clientX, y: e.clientY, id: e.pointerId, su: null }; });
+  window.addEventListener('pointermove', e => { if (!tr || e.pointerId !== tr.id) return; if (!tr.m && Math.hypot(e.clientX - tr.x, e.clientY - tr.y) < 7) return; if (!tr.m) { tr.m = 1; tr.b.classList.add('drag'); chiudiF(); }
+    const [x, y] = pct(e), r = $('pitch').getBoundingClientRect(); tr.b.style.left = x + '%'; tr.b.style.top = y + '%'; tr.su = null; $('peds').querySelectorAll('.ped').forEach(p => { const on = p !== tr.b && Math.hypot((parseFloat(p.style.left) - x) * r.width, (parseFloat(p.style.top) - y) * r.height) < 2600; p.classList.toggle('bers', on); if (on) tr.su = +p.dataset.i; }); });
+  const molla = (e, no) => { if (!tr || e.pointerId !== tr.id) return; const t = tr; tr = null; if (!t.m || !E || !$('pitch')) return; finitoTrasc = Date.now(); if (no) return disegnaCampo(); const c = Campo(), o = E.k === 'sq' ? c.slots : c.posti;
+    if (t.su != null) { const a = o[t.i], b = o[t.su]; o[t.su] = a; if (b) o[t.i] = b; else { if (E.k === 'sq') delete o[t.i]; else o[t.i] = null; delete c.pos[t.i]; } } else c.pos[t.i] = pct(e).map(n => Math.round(n * 10) / 10); ridis(); };
+  window.addEventListener('pointerup', e => molla(e)); window.addEventListener('pointercancel', e => molla(e, 1));
+
+  // dove compare un giocatore: distinte e Shadow Team
+  function presenze(id) {
+    const d = A.distinte.flatMap(x => x.giocatori.filter(g => g.pid === id).map(g => [x, g])).sort((a, b) => (b[0].data || '').localeCompare(a[0].data || '')), s = A.squadre.flatMap(x => Object.entries(x.slots).filter(([, l]) => l.includes(id)).map(([i, l]) => [x, +i, l.indexOf(id)]));
+    return d.length || s.length ? `<section class="card"><h2>Dove compare</h2><div class="rgl">${d.map(([x, g]) => `<button class="rg" data-a="apriDi" data-id="${esc(x.id)}" data-lato="${g.lato}"><i>${esc(g.num || '–')}</i><span><b>${esc(titDi(x))}</b><small>Distinta · ${dataIt(x.data)} · ${ruoloG(x, g) || 'Panchina'}</small></span></button>`).join('')}${s.map(([x, i, k]) => `<button class="rg" data-a="apriSq" data-id="${esc(x.id)}"><i>${sigla(ruoloPosto(x, i))}</i><span><b>${esc(x.nome)}</b><small>Shadow Team · ${k ? 'alternativa' : 'titolare'}</small></span></button>`).join('')}</div></section>` : '';
+  }
+  // lettura sicura dai file
+  const pulPos = (o, n) => { const r = {}; Object.entries(o || {}).forEach(([k, v]) => { if (/^\d+$/.test(k) && +k < n && Array.isArray(v) && v.length === 2 && v.every(x => +x >= 0 && +x <= 100)) r[k] = [+v[0], +v[1]]; }); return r; };
+  function pulS(s, ok) { if (!s || !idOk(s.id)) return null; const m = TUTTIMOD.includes(s.modulo) ? s.modulo : '4-3-3', n = nPosti(m), gia = new Set(), slots = {}; Object.entries(s.slots || {}).forEach(([k, l]) => { if (!/^\d+$/.test(k) || +k >= n || !Array.isArray(l)) return; const v = l.filter(x => ok(x) && !gia.has(x) && gia.add(x)); if (v.length) slots[+k] = v; }); return { id: s.id, creato: +s.creato || Date.now(), mod: +s.mod || 0, nome: txt(s.nome), modulo: m, slots, pos: pulPos(s.pos, n), note: txt(s.note, 6000) }; }
+  function pulD(d, ok) { if (!d || !idOk(d.id) || !Array.isArray(d.tempi)) return null; const gs = new Map(); (Array.isArray(d.giocatori) ? d.giocatori : []).slice(0, 200).forEach(g => { if (g && idOk(g.id) && txt(g.nome)) gs.set(g.id, { id: g.id, lato: g.lato === 'B' ? 'B' : 'A', num: String(g.num || '').replace(/\D/g, '').slice(0, 3), nome: txt(g.nome, 60), int: [1, 2, 3].includes(g.int) ? g.int : 0, pid: ok(g.pid) ? g.pid : '' }); });
+    const cp = (c, l) => { const m = TUTTIMOD.includes(c && c.modulo) ? c.modulo : '4-3-3', n = nPosti(m), gia = new Set(), P = (c && Array.isArray(c.posti)) ? c.posti : []; return { modulo: m, posti: Array.from({ length: n }, (_, i) => { const g = gs.get(P[i]); return g && g.lato === l && !gia.has(g.id) && gia.add(g.id) ? g.id : null; }), pos: pulPos(c && c.pos, n) }; };
+    const tempi = d.tempi.slice(0, 6).map(t => ({ A: cp(t && t.A, 'A'), B: cp(t && t.B, 'B') })), r = { id: d.id, creato: +d.creato || Date.now(), mod: +d.mod || 0, data: /^\d{4}-\d{2}-\d{2}$/.test(d.data) ? d.data : '', note: txt(d.note, 6000), giocatori: [...gs.values()], tempi: tempi.length ? tempi : [{ A: campoVuoto('4-3-3'), B: campoVuoto('4-3-3') }] }; ['squadraA', 'squadraB', 'evento', 'categoria', 'scout'].forEach(k => r[k] = txt(d[k])); return r; }
+
+  // ---------- PDF di Shadow Team e Distinte ----------
+  function campoSvg(c, cella, W) {
+    const H = W * 80 / 68, k = W / 340, corto = s => s.length > 13 ? s.slice(0, 12) + '…' : s;
+    return `<svg viewBox="0 0 340 400" width="${W}" height="${H}"><rect width="340" height="400" rx="10" fill="#23843f"/><g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"><rect x="6" y="6" width="328" height="388"/><path d="M6 200h328M85 6v62h170V6M85 394v-62h170v62"/><circle cx="170" cy="200" r="38"/></g>${posti(c.modulo).map((_, i) => { const q = punto(c, i), x = q[0] * 3.4, y = q[1] * 4 - 6, v = cella(i); return v ? `<circle cx="${x}" cy="${y}" r="15" fill="#fff" stroke="${v.col || '#1b1b1b'}" stroke-width="${v.col ? 4 : 1.5}"/><text x="${x}" y="${y + 4.5}" font-size="13" font-weight="700" text-anchor="middle" fill="#1b1b1b" font-family="Helvetica,Arial,sans-serif">${esc(v.n)}</text><text x="${x}" y="${y + 28}" font-size="${k < .9 ? 12 : 11}" font-weight="700" text-anchor="middle" fill="#fff" font-family="Helvetica,Arial,sans-serif">${esc(corto(v.t))}</text>` : `<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-dasharray="4 4"/>`; }).join('')}</svg>`;
+  }
+  function pagSq(s) {
+    const b = [`<div class="bl"><div style="font-size:24px;font-weight:800">${sp(s.nome || 'Shadow Team')}</div><div class="muted">Modulo ${s.modulo} · titolari ${Object.keys(s.slots).length} su ${nPosti(s.modulo)}</div></div>`,
+      `<div class="bl" style="display:flex;justify-content:center">${campoSvg(s, i => { const p = s.slots[i] && gioc(s.slots[i][0]); if (!p) return null; const v = ossDi(p.id).find(o => o.voto != null); return { n: v ? dec(v.voto) : sigla(p.ruolo), t: p.cognome }; }, 520)}</div>`, ...(s.note ? ['<div class="bl"><h4>Note</h4></div>', ...blNote(s.note)] : []), '<div class="bl"><h4>Posto per posto</h4></div>'];
+    posti(s.modulo).forEach((_, i) => { const l = (s.slots[i] || []).map(gioc).filter(Boolean); b.push(`<div style="padding:8px 0;border-top:1px solid #e5e5e5;display:grid;grid-template-columns:150px 1fr;gap:12px"><b>${ruoloPosto(s, i)}</b><div>${l.length ? l.map((p, k) => { const os = ossDi(p.id), v = os.find(o => o.voto != null); return `<div style="display:flex;justify-content:space-between;gap:12px${k ? ';color:#555' : ''}"><span>${k ? 'Alternativa: ' : ''}<b>${esc(nome(p))}</b> ${[p.anno, esc(p.squadra)].filter(Boolean).join(' · ')}</span><span style="white-space:nowrap">${os[0] && os[0].cons != null ? GIUDIZI[os[0].cons] : ''} <b>${v ? dec(v.voto) : '–'}</b></span></div>`; }).join('') : '<span class="muted">Da trovare</span>'}</div></div>`); });
+    return { titolo: 'Shadow Team', b };
+  }
+  function pagDi(d) {
+    const N = l => d['squadra' + l] || (l === 'A' ? 'Prima squadra' : 'Seconda squadra'), trova = id => d.giocatori.find(g => g.id === id);
+    const b = [`<div class="bl"><div style="font-size:23px;font-weight:800;line-height:1.25">${sp(titDi(d))}</div><div class="muted">${[dataIt(d.data), esc(d.evento), d.scout && 'scout: ' + esc(d.scout)].filter(Boolean).join(' · ')}</div></div>`];
+    d.tempi.forEach((t, k) => { if (!['A', 'B'].some(l => t[l].posti.some(Boolean))) return; b.push(`<div class="bl"><h4>${k + 1}° tempo</h4><div style="display:flex;justify-content:space-between">${['A', 'B'].map(l => `<div style="width:318px"><div style="margin-bottom:5px"><b>${sp(N(l))}</b> <span class="muted">${t[l].modulo}</span></div>${campoSvg(t[l], i => { const g = trova(t[l].posti[i]); return g && { n: g.num || '–', t: g.nome, col: INTC[g.int] }; }, 318)}</div>`).join('')}</div></div>`); });
+    const L = { A: d.giocatori.filter(g => g.lato === 'A'), B: d.giocatori.filter(g => g.lato === 'B') }, ord = l => L[l].sort((a, c) => (+a.num || 999) - (+c.num || 999)); ord('A'); ord('B');
+    const cel = g => g ? `<div style="display:grid;grid-template-columns:26px 1fr;gap:6px"><b>${esc(g.num || '–')}</b><span style="overflow-wrap:anywhere"><b>${esc(g.nome)}</b>${g.int ? ` <span class="giud" style="--c:${INTC[g.int]};font-size:11px">${INT[g.int]}</span>` : ''}<br><span class="muted" style="font-size:11px">${ruoloG(d, g) || 'Panchina'}</span></span></div>` : '<div></div>';
+    if (d.giocatori.length) b.push('<div class="bl"><h4>Giocatori</h4></div>', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:5px 0"><b>${esc(N('A'))}</b><b>${esc(N('B'))}</b></div>`);
+    for (let i = 0; i < Math.max(L.A.length, L.B.length); i++) b.push(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:5px 0;border-top:1px solid #e5e5e5">${cel(L.A[i])}${cel(L.B[i])}</div>`);
+    if (d.note) b.push('<div class="bl"><h4>Note sulla gara</h4></div>', ...blNote(d.note));
+    return { titolo: 'Distinta di gara', b };
+  }
+
+  // ---------- PDF: pagine A4 costruite, mostrate in anteprima e poi salvate ----------
+  const sp = s => esc(s).replace(/ /g, '&nbsp;');
+  // le note lunghe si dividono, così nessun blocco supera la pagina
+  // si taglia a fine frase (o a capo) ogni 1.600 battute circa
+  const blNote = t => {
+    const out = []; let cur = '', peso = 0;
+    String(t || '').split('\n').forEach((r, k) => (r.match(/.{1,700}?(?:[.!?;](?=\s)\s*|$)|.{1,700}/g) || ['']).forEach((f, m) => {
+      const p = f.length + (m ? 0 : 60); if (cur && peso + p > 1600) { out.push(cur); cur = ''; peso = 0; } else if (k && !m) cur += '\n'; cur += f; peso += p; }));
+    if (cur) out.push(cur); return out.map(x => `<div class="nota">${esc(x)}</div>`);
+  };
+  function pagGiocatore(p) {
+    const os = ossDi(p.id), u = os[0], b = [], and = andamento(os.slice(0, 11));
+    b.push(`<div class="bl"><div class="testa"><div class="dati"><div style="font-size:25px;font-weight:800;line-height:1.2">${sp(nome(p))}</div>${u ? giud(u) : ''}${info(p)}</div>${campo(p.ruolo).replace('<svg', '<svg width="92" height="119"')}</div></div>`);
+    if (u) { b.push(`<div class="bl"><h4>Ultima osservazione · ${dataIt(u.data)}</h4><div style="display:flex;justify-content:space-between;gap:20px"><span>${contesto(u)}</span><b>Voto&nbsp;${u.voto == null ? '–' : dec(u.voto)}</b></div></div>`); const vl = valutazione(u, p); if (vl) b.push(`<div class="bl">${vl}</div>`); b.push(...(u.note ? ['<div class="bl"><h4>Nota</h4></div>', ...blNote(u.note)] : [])); }
+    if (and) b.push(`<div class="bl"><h4>Andamento del voto${os.length > 11 ? ' (ultime 11 osservazioni)' : ''}</h4>${and}</div>`);
+    if (os.length > 1) { b.push('<div class="bl"><h4>Osservazioni precedenti</h4></div>'); os.slice(1).forEach(o => { const v = vociOss(o, p), mt = media(o, v.tec), mf = media(o, v.fm); b.push(`<div style="padding-top:9px;margin:0;border-top:1px solid #e5e5e5"><div style="display:flex;justify-content:space-between;gap:14px"><b>${dataIt(o.data)}</b><span>${o.cons != null ? giud(o) : ''}</span><b>Voto&nbsp;${o.voto == null ? '–' : dec(o.voto)}</b></div><div class="muted">${[contesto(o), mt != null && 'tecnica ' + dec(mt), mf != null && 'fisico e mentale ' + dec(mf)].filter(Boolean).join(' · ')}</div></div>`, ...blNote(o.note)); }); }
+    return { titolo: 'Scheda scouting', b };
+  }
+  function pagElenco(l) { const h = `<div class="rigap h"><span>Giocatore</span><span>Ruolo</span><span>Anno</span><span>Squadra</span><span>Voto</span><span>Giudizio</span><span>Vista il</span></div>`;
+    return { titolo: 'Elenco scouting', sopra: h, b: l.map(({ p, u, voto }) => `<div class="rigap"><b>${esc(nome(p))}</b><span>${sigla(p.ruolo)}</span><span>${p.anno || '–'}</span><span>${esc(p.squadra) || '–'}</span><b>${voto == null ? '–' : dec(voto)}</b><span>${u && u.cons != null ? GIUDIZI[u.cons] : '–'}</span><span>${u && u.data ? dataIt(u.data, 1) : '–'}</span></div>`) }; }
+  let urlAnte = null; function chiudiAnte() { const a = document.querySelector('.ante'); if (a) a.remove(); urlAnte = null; document.body.style.overflow = ''; }
+  let facendo = false;
+  async function pdf({ titolo, sopra, b }, base) {
+    if (facendo) return; if (!b.length) return toast('Nessun giocatore da mettere nel PDF');
+    facendo = true; toast('Preparo il PDF…'); const host = $('pdfHost');
+    try {
+      const logo = (() => { try { const l = localStorage.getItem('clubLogoData'); return l && l.startsWith('data:image') ? `<img src="${esc(l)}" alt="">` : ''; } catch (e) { return ''; } })(), ALT = 960;
+      const foglio = () => { const d = document.createElement('div'); d.className = 'a4'; d.innerHTML = `<div class="cap">${logo}<div><b>${sp(titolo)}</b><span class="muted">${new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div></div><div class="corpoP">${sopra ? '<div style="height:12px"></div>' + sopra : ''}</div><div class="pie"><span>Documento riservato: contiene dati personali</span><span class="np"></span></div>`; host.appendChild(d); return d; };
+      host.innerHTML = ''; let f = foglio(), c = f.querySelector('.corpoP'); const fogli = [f];
+      for (const h of b) { const t = document.createElement('div'); t.innerHTML = h; const el = t.firstElementChild; c.appendChild(el); if (c.offsetHeight > ALT && c.children.length > (sopra ? 3 : 1)) { el.remove(); const u = c.lastElementChild, tit = !sopra && u && u.children.length === 1 && u.firstElementChild.tagName === 'H4' ? u : null; f = foglio(); fogli.push(f); c = f.querySelector('.corpoP'); if (tit) c.appendChild(tit); c.appendChild(el); } }
+      fogli.forEach((x, i) => x.querySelector('.np').textContent = `${i + 1} di ${fogli.length}`);
+      await new Promise(r => setTimeout(r, 80));
+      const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), img = [];
+      for (let i = 0; i < fogli.length; i++) {   // un foglio alla volta, per non riempire la memoria dell'iPad
+        const cv = await html2pdf().set({ html2canvas: { scale: 2, logging: false, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 } }).from(fogli[i]).toCanvas().get('canvas');
+        const u = cv.toDataURL('image/jpeg', .9); img.push(u); if (i) doc.addPage(); doc.addImage(u, 'JPEG', 0, 0, 210, 297); cv.width = cv.height = 0; fogli[i].remove();
+      }
+      const blob = doc.output('blob'), file = base.replace(/[^\p{L}\p{N}]+/gu, '_') + '_' + oggi() + '.pdf';
+      const a = document.createElement('div'); a.className = 'ante'; a.innerHTML = `<div class="bar"><b>Anteprima PDF · ${img.length} ${img.length === 1 ? 'pagina' : 'pagine'}</b><span class="sp"></span><button class="btn" data-x="no">Chiudi</button><button class="btn primary" data-x="si">Salva PDF</button></div><div class="fogli">${img.map((u, i) => `<img src="${u}" alt="Pagina ${i + 1}">`).join('')}</div>`;
+      a.addEventListener('click', async e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'no') return chiudiAnte(); if (await salvaBlob(blob, file, 'application/pdf', 'PDF')) { chiudiAnte(); toast('PDF salvato'); } });
+      $('toast').hidden = true; document.body.appendChild(a); document.body.style.overflow = 'hidden';
+    } catch (e) { console.error(e); alert('Non sono riuscito a preparare il PDF: ' + ((e && e.message) || e)); }
+    finally { host.innerHTML = ''; facendo = false; }
+  }
+
+  // ---------- avvio ----------
+  (async () => {
+    try { history.replaceState({ n: 'lista' }, ''); await apriDb(); await leggi(); disegna(); }
+    catch (e) { $('vista').innerHTML = `<section class="card benv"><h2>Archivio non disponibile</h2><p>${esc((e && e.message) || 'Il browser non permette di salvare dati.')}</p><p>Se stai navigando in privato, apri la pagina in una finestra normale.</p><button class="btn primary" onclick="location.reload()">Riprova</button></section>`; }
+  })();
+})();
+</script>
+</body>
+</html>
