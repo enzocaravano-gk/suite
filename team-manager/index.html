@@ -441,5 +441,6 @@
   (async () => { try { history.replaceState({ n: 'gare' }, ''); await apriDb(); await leggi(); disegna(); avviaCartella(); } catch (e) { $('vista').innerHTML = `<section class="card benv"><h2>Archivio non disponibile</h2><p>${esc((e && e.message) || 'Il browser non permette di salvare dati.')}</p></section>`; } })();
 })();
 </script>
+<script src="../guida/guida.js" data-app="team"></script>
 </body>
 </html>
