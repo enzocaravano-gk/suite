@@ -998,6 +998,7 @@
 window._sbState = { ready:false };
 </script>
 
+<script src="../comune/home-suite.js"></script>
 <script>
 /* Suite: salva/apri la partita come file sul dispositivo (nessun server).
    Stesso sistema della Lavagna: finestra nativa (Chrome/Edge), condivisione
@@ -1436,6 +1437,8 @@ function analisiAvviso(msg) {
 </script>
 
 <main class="app-main">
+<div data-home-suite></div>
+
     <div class="match-info-bar">
         <input type="text" class="match-team-input" id="matchTeamHome" placeholder="Squadra Casa" oninput="matchInfoChanged()">
         <span class="match-vs">VS</span>
@@ -2144,7 +2147,7 @@ function analisiAvviso(msg) {
         analisiUpdateTutteCampo(); analisiUpdateUI();
     }
     async function analisiLoadSessioni() { try{ analisiSessioni = (await dbGet('kv','__match_sessioni__'))||[]; }catch{ analisiSessioni=[]; } }
-    async function analisiSaveSessioniDB() { try{ await dbSet('kv','__match_sessioni__',analisiSessioni); }catch{} }
+    async function analisiSaveSessioniDB() { try{ await dbSet('kv','__match_sessioni__',analisiSessioni); }catch{} HomeSuite.cambiato(); }
     function toggleSessMenu(event) {
         if (event) event.stopPropagation();
         const menu = document.getElementById('sessMenu');
@@ -3364,6 +3367,17 @@ function analisiAvviso(msg) {
         const savedSize = localStorage.getItem('match_campo_size');
         if (savedSize) { const slider = document.getElementById('liveCampoSlider'); if (slider) { slider.value = savedSize; setLiveCampoSize(savedSize); } }
         document.getElementById('matchDate').value = new Date().toISOString().split('T')[0];
+        // cartella comune: le partite salvate stanno in Home Suite › Match (i video no)
+        const testi = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('matchTexts:')) o[k] = localStorage.getItem(k); } return o; };
+        HomeSuite.archivio({ nome: 'Match', vuoto: () => !analisiSessioni.length,
+            leggi: () => analisiSessioni.length || HomeSuite.stato().file.some(r => r.app === 'Match') ? { dati: { versione: 1, _match: 'archivio', sessioni: analisiSessioni, testi: testi() } } : null,
+            async unisci(o) {
+                if (!o || o._match !== 'archivio' || !Array.isArray(o.sessioni)) { alert('Questo non è un archivio di Match.'); return false; }
+                const ci = new Set(analisiSessioni.map(x => String(x.id)));
+                o.sessioni.forEach(x => { if (x && x.id != null && /^[\w.-]{1,40}$/.test(String(x.id)) && x.eventi && !ci.has(String(x.id))) { ci.add(String(x.id)); analisiSessioni.push(Object.assign({}, x, { nome: evpPulisci(x.nome) || 'Partita' })); } });
+                Object.keys(o.testi || {}).forEach(k => { try { if (k.startsWith('matchTexts:') && typeof o.testi[k] === 'string' && !localStorage.getItem(k)) localStorage.setItem(k, o.testi[k]); } catch (e) {} });
+                await analisiSaveSessioniDB(); analisiUpdateUI(); if (analisiMode === 'storico') storicoLoad(); return true;
+            } });
     });
 
     window.addEventListener('scroll', () => { if (analisiMode !== 'live') return; const bar = document.getElementById('liveTimerBar'); const fixed = document.getElementById('liveTimerBarFixed'); if (bar && fixed) fixed.classList.toggle('visible', bar.getBoundingClientRect().bottom < 0); }, { passive: true });

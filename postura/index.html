@@ -165,6 +165,7 @@
 
   <div class="page">
     <p class="hint" style="margin:0 0 12px">📷 Fotografa o filma gli atleti solo con il loro consenso (per i minori, quello dei genitori). Foto e video restano su questo dispositivo e non vengono inviati a nessuno. Strumento per l'allenamento sportivo, non una valutazione medica.</p>
+    <div data-home-suite></div>
     <section class="card topcard">
       <div class="bar" style="margin-bottom:10px">
         <span class="sp"></span>
@@ -225,6 +226,7 @@
     <span>Home</span>
   </a>
 
+<script src="../comune/home-suite.js"></script>
 <script>
 (function () {
   'use strict';
@@ -789,6 +791,10 @@
   ['atleta', 'data', 'reportPostura'].forEach(id => $(id).addEventListener('input', autosave));
   try { const d = localStorage.getItem(DRAFT_KEY); if (d) restore(JSON.parse(d)); } catch (e) { console.warn(e); }
   if (!$('data').value) $('data').value = new Date().toISOString().slice(0, 10);
+  // cartella comune: ogni analisi è un file in Home Suite › Postura (il video no: resta dov'è)
+  HomeSuite.schede({ nome: 'Postura', uno: 'analisi', elenco: 'Le mie analisi', nuovaEt: 'Nuova analisi', daDeposito: true,
+    leggi: snapshot, titolo: () => $('atleta').value, data: () => $('data').value, vuota: () => !pv.front.kind && !pv.back.kind && !pv.side.kind && !$('reportPostura').value.trim(),
+    nuova: () => { restore({ app: 'postura', data: new Date().toISOString().slice(0, 10), postura: {} }); autosave(); }, apri: o => { restore(o); autosave(); } });
   function fileBase() {
     const n = ($('atleta').value || 'analisi').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '');
     return 'Postura_' + (n || 'analisi') + '_' + ($('data').value || '');
@@ -817,9 +823,9 @@
   $('openBtn').onclick = () => $('jsonInput').click();
   $('jsonInput').onchange = e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    if ((pv.front.kind || pv.back.kind || pv.side.kind) && !confirm('Aprire questo file? L\'analisi attuale verrà sostituita (se ti serve, salvala prima con 💾 Salva file).')) return;
+    if ((pv.front.kind || pv.back.kind || pv.side.kind) && !confirm('Aprire questo file? L\'analisi attuale resta in «Le mie analisi».')) return;
     const rd = new FileReader();
-    rd.onload = () => { try { restore(JSON.parse(rd.result)); autosave(); toast('File aperto'); } catch (err) { alert(err.message || 'File non valido.'); } };
+    rd.onload = () => { try { const o = JSON.parse(rd.result); HomeSuite.stacca(); restore(o); autosave(); toast('File aperto'); } catch (err) { alert(err.message || 'File non valido.'); } };
     rd.readAsText(f);
   };
 

@@ -1188,6 +1188,7 @@
         .sh-firma { margin-top: 20px; text-align: right; font-size: 13px; color: var(--t2); }
     </style>
 
+<script src="../comune/home-suite.js"></script>
 <script>
 /* Suite: salva/apri la partita come file sul dispositivo (nessun server).
    Stesso sistema della Lavagna: finestra nativa (Chrome/Edge), condivisione
@@ -1257,7 +1258,7 @@ window.SuiteFile = (function () {
     if (f.app !== app) { alert(labels.wrongApp); return null; }
     return f;
   }
-  return { save, open, fileName, parse };
+  return { save, open, fileName, parse, lascia() { handle = null; } };
 })();
 </script>
 </head>
@@ -1310,6 +1311,8 @@ window.SuiteFile = (function () {
             Scheda Partita
             <small>formazione · tempi · cambi · pagella</small>
         </h1>
+
+        <div data-home-suite></div>
 
         <!-- 1. STRUTTURA DELLA GARA -->
         <section class="riq">
@@ -2986,18 +2989,20 @@ window.SuiteFile = (function () {
                             wrongApp: "Questo file non è di Report: aprilo dall'app giusta (Lavagna o Posizionamenti)."
                         });
                         if (!f) return;
-                        if (!confirm('Aprire questa partita? Quella attuale verrà sostituita (se ti serve, salvala prima con 💾 Salva file).')) return;
-                        S = f.dati.v === 2 ? normalizza(f.dati) : daVecchio(f.dati);
-                        K = 0; libero = null; foglio = null; aperto = null; cambioForm = false; fissati.clear(); sel = null; storia = [];
-                        autoSave(); renderAll(); flash(openBtn, 'Partita aperta');
+                        if (!confirm('Aprire questa partita? Quella attuale resta in «Le mie partite».')) return;
+                        HomeSuite.stacca(); apriPartita(f.dati); flash(openBtn, 'Partita aperta');
                     });
                 });
             })();
 
-            $('resetBtn').addEventListener('click', () => {
-                if (!confirm('Iniziare una nuova partita? Quella attuale verrà cancellata da questo dispositivo (se ti serve, salvala prima con 💾 Salva file).')) return;
-                S = nuovoStato(); K = 0; libero = null; foglio = null; aperto = null; cambioForm = false; fissati.clear(); sel = null; storia = [];
+            function apriPartita(d) {
+                S = !d ? nuovoStato() : d.v === 2 ? normalizza(d) : daVecchio(d);
+                K = 0; libero = null; foglio = null; aperto = null; cambioForm = false; fissati.clear(); sel = null; storia = [];
                 autoSave(); renderAll();
+            }
+            $('resetBtn').addEventListener('click', () => {
+                if (!confirm('Iniziare una nuova partita? Quella attuale resta in «Le mie partite».')) return;
+                HomeSuite.stacca(); SuiteFile.lascia(); apriPartita(null);
             });
 
             // ═══════════════ PDF ═══════════════
@@ -3073,6 +3078,11 @@ window.SuiteFile = (function () {
             }
             updateRosterList();
             exportBtn.addEventListener('click', openPreview);
+            // ---- CARTELLA COMUNE: ogni partita è un file in Home Suite › Report ----
+            HomeSuite.schede({ nome: 'Report', uno: 'partita', elenco: 'Le mie partite',
+                leggi: () => ({ versione: 2, dati: S }), titolo: () => S.opponent, data: () => S.date,
+                vuota: () => !S.opponent.trim() && S.gf === '' && S.ga === '' && !S.notes.trim() && !S.tempi.periodi.some(p => p.inizio && p.inizio.some(Boolean)) && !S.players.some(p => p.rating || p.note.trim() || p.minutes || p.starter) && !S.scorers.some(x => x.uid),
+                apri: o => { if (!o.dati) throw new Error('vuoto'); SuiteFile.lascia(); apriPartita(o.dati); } });
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape' && rosterModal.classList.contains('open')) { closeRoster(); return; }
                 if (e.key === 'Escape' && previewModal.classList.contains('open')) { closePreview(); return; }

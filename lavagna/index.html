@@ -302,6 +302,8 @@
   </div>
 </header>
 
+<div data-home-suite></div>
+
 <div class="drawbar">
   <span class="lbl">Colore</span>
   <input type="color" id="drawColor" value="#111111" title="Colore: si applica alla nuova linea e all'elemento selezionato (linea, cono/cinesino/cerchio, testo)" style="width:34px;height:30px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer">
@@ -353,6 +355,7 @@
   <button class="only-zone lt" data-a="type" data-t="zcerchio" title="Zona circolare"><svg viewBox="0 0 24 24" width="22" height="22"><ellipse cx="12" cy="12" rx="9" ry="7" fill="rgba(0,0,0,.15)" stroke="#111" stroke-width="2" stroke-dasharray="3 2"/></svg></button>
 </div>
 
+<script src="../comune/home-suite.js"></script>
 <script>
 const SVGNS='http://www.w3.org/2000/svg';
 const svgEl=(t,a={})=>{const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
@@ -1068,7 +1071,7 @@ async function doSave(){
   // 4) ultima spiaggia: apri i dati in una nuova scheda (l'utente li salva a mano)
   try{window.open('data:application/json;charset=utf-8,'+encodeURIComponent(data),'_blank');flash('Aperto');}catch(e){alert('Impossibile salvare su questo dispositivo.');}
 }
-function loadFromText(t){try{restore(JSON.parse(t));flash('Caricato');}catch(err){alert('File non valido');}}
+function loadFromText(t){try{const d=JSON.parse(t);HomeSuite.stacca();restore(d);flash('Caricato');}catch(err){alert('File non valido');}}
 async function doLoad(){
   // Chrome/Edge desktop: selettore file nativo con handle riutilizzabile per il Salva
   if(window.showOpenFilePicker){
@@ -1157,6 +1160,15 @@ window.addEventListener('load',()=>{
   if(d){try{restore(JSON.parse(d));}catch(e){makeExercise();}}
   else makeExercise();
   updateBarH();
+  // cartella comune: ogni seduta è un file in Home Suite › Lavagna
+  const val=id=>document.getElementById(id).value.trim();
+  HomeSuite.schede({nome:'Lavagna',uno:'seduta',elenco:'Le mie sedute',nuovaEt:'Nuova seduta',
+    leggi:()=>{const c=collect();try{localStorage.setItem('esercitazione_auto',JSON.stringify(c));}catch(e){}return c;},
+    titolo:()=>[val('f_cat'),val('f_num')?'seduta '+val('f_num'):''].filter(Boolean).join(' ')||val('f_obj')||([...content.querySelectorAll('.exercise .title')].map(t=>t.value.trim()).find(Boolean)||''),
+    data:()=>val('f_data'),
+    vuota:()=>!val('f_obj')&&!collect().exercises.some(x=>x.title.trim()||x.notes.trim()||x.mat.trim()||x.els.length||x.draws.length),
+    nuova:()=>{const cat=val('f_cat'),meta={};META.forEach(id=>meta[id]='');meta.f_cat=cat;fileHandle=null;restore({meta,exercises:[]});},
+    apri:d=>{if(!d||!Array.isArray(d.exercises))throw new Error('vuoto');fileHandle=null;restore(d);}});
 });
 </script>
 

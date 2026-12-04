@@ -811,6 +811,7 @@
 }
 .row .field input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 </style>
+<script src="../comune/home-suite.js"></script>
 <script>
 /* Suite: salva/apri la partita come file sul dispositivo (nessun server).
    Stesso sistema della Lavagna: finestra nativa (Chrome/Edge), condivisione
@@ -880,7 +881,7 @@ window.SuiteFile = (function () {
     if (f.app !== app) { alert(labels.wrongApp); return null; }
     return f;
   }
-  return { save, open, fileName, parse };
+  return { save, open, fileName, parse, lascia() { handle = null; } };
 })();
 </script>
 </head>
@@ -932,6 +933,8 @@ window.SuiteFile = (function () {
             <button type="button" data-mode="9">Calcio a 9</button>
         </div>
     </h1>
+
+    <div data-home-suite></div>
 
     <!-- ANAGRAFICA GARA -->
     <div class="row">
@@ -1282,7 +1285,7 @@ window.SuiteFile = (function () {
         'File salvato': 'File saved', 'File scaricato': 'File downloaded',
         'File non valido: non è una partita salvata.': 'Invalid file: not a saved match.',
         'Questo file non è di Posizionamenti: aprilo dall\'app giusta (Lavagna o Report).': 'This file is not from Positioning: open it from the right app (Board or Report).',
-        'Aprire questa partita? La scheda attuale verrà sostituita (se ti serve, salvala prima con 💾 Salva file).': 'Open this match? The current sheet will be replaced (save it first with 💾 Save file if you need it).',
+        'Aprire questa partita? La scheda attuale resta in «Le mie partite».': 'Open this match? The current sheet stays in «Le mie partite».',
         'Impossibile aprire il file su questo dispositivo.': 'Could not open the file on this device.'
     };
     function t(str, vars) {
@@ -2637,6 +2640,7 @@ window.SuiteFile = (function () {
 
     $('clearBtn').addEventListener('click', () => {
         if (!confirm(t('Cancellare tutti i posizionamenti del calcio a {m}?', { m: state.mode }))) return;
+        HomeSuite.stacca();   // la scheda di prima resta in «Le mie partite»
         const keep = cur().customSchemes || [], keepF = cur().customFormations || [];
         const old = cur();
         state.data[state.mode] = emptyModeData(state.mode);
@@ -2659,6 +2663,7 @@ window.SuiteFile = (function () {
 
     $('resetBtn').addEventListener('click', () => {
         if (!confirm(t('Resettare completamente la scheda (calcio a 11 e a 9)?'))) return;
+        HomeSuite.stacca(); SuiteFile.lascia();
         const mode = state.mode;
         state = emptyState();
         state.mode = mode;
@@ -4564,13 +4569,14 @@ window.SuiteFile = (function () {
             SuiteFile.fileName('posizionamenti', m.opponent, m.date), msg => showToast(t(msg)));
     });
     $('openFileBtn').addEventListener('click', () => {
-        SuiteFile.open(text => {
+        SuiteFile.open(async text => {
             const f = SuiteFile.parse(text, 'posizionamenti', {
                 invalid: t('File non valido: non è una partita salvata.'),
                 wrongApp: t('Questo file non è di Posizionamenti: aprilo dall\'app giusta (Lavagna o Report).')
             });
             if (!f) return;
-            if (!confirm(t('Aprire questa partita? La scheda attuale verrà sostituita (se ti serve, salvala prima con 💾 Salva file).'))) return;
+            if (!confirm(t('Aprire questa partita? La scheda attuale resta in «Le mie partite».'))) return;
+            await HomeSuite.stacca(); HomeSuite.ferma();
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(f.dati)); }
             catch (_) { alert(t('Impossibile aprire il file su questo dispositivo.')); return; }
             location.reload();
@@ -4580,6 +4586,14 @@ window.SuiteFile = (function () {
     // ---- INIT ----
     applyLang();
     render();
+
+    // ---- CARTELLA COMUNE: ogni partita è un file in Home Suite › Posizionamenti ----
+    const vuoto = s => JSON.stringify(s.data);
+    HomeSuite.schede({ nome: 'Posizionamenti', uno: 'partita', elenco: 'Le mie partite', nuovaEt: 'Nuova partita', ricarica: true,
+        leggi: () => ({ versione: 1, dati: state }), titolo: () => state.meta.opponent, data: () => state.meta.date,
+        vuota: () => !String(state.meta.opponent || '').trim() && vuoto(state) === vuoto(emptyState()),
+        nuova: () => { const mode = state.mode; SuiteFile.lascia(); state = emptyState(); state.mode = mode; save(); render(); },
+        apri: o => { if (!o.dati) throw new Error('vuoto'); localStorage.setItem(STORAGE_KEY, JSON.stringify(o.dati)); } });
 })();
 </script>
 

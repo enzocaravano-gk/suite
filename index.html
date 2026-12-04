@@ -130,6 +130,14 @@
   @media (prefers-color-scheme: dark) { .hamburger-btn, .menu-label, .link-btn { color: color-mix(in srgb, var(--accent) 45%, #fff); } }
   .color-swatch.selected { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3.5px var(--accent); }
 
+  /* cartella comune Home Suite: una riga sola, sotto le app */
+  .cartella { width: 100%; max-width: 920px; }
+  .cartella .hs { margin: 0; background: var(--card); color: var(--ink); border-color: var(--line); flex-wrap: nowrap; }
+  .cartella .hs-t { flex: 1 1 auto; min-width: 0; } .cartella .hs button { flex: none; }
+  @media (max-width: 599px) { .cartella .hs { padding: 4px 10px; gap: 4px 10px; font-size: 13px; } }
+  @media (max-height: 560px) { .cartella .hs { min-height: 40px; padding: 1px 12px; } footer { display: none; } }
+  .cartella .hs.att { background: #fff7e3; color: #1b1b1b; border-color: #ecd9a0; }
+  @media (prefers-color-scheme: dark) { .cartella .hs:not(.att) .hs-l { color: color-mix(in srgb, var(--accent) 45%, #fff); } }
   footer { color: var(--muted); font-size: 12px; text-align: center; }
 </style>
 </head>
@@ -234,8 +242,11 @@
     </a>
   </main>
 
+  <div class="cartella" data-home-suite></div>
+
   <footer>Suite Allenatore · <a href="licenze.html" style="color:inherit">Licenze</a></footer>
 
+<script src="comune/home-suite.js"></script>
 <script>
   document.addEventListener('touchstart', () => {}, { passive: true });   // su iPad fa scattare l'effetto al tocco
 
@@ -295,5 +306,6 @@
     });
   })();
 </script>
+<script>HomeSuite.home();</script>
 </body>
 </html>
