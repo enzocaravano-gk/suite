@@ -6,6 +6,7 @@
 <title>Scouting – Suite Allenatore</title>
 <script defer src="../vendor/html2pdf-0.10.1/html2pdf.bundle.min.js"></script>
 <script defer src="../vendor/jspdf-2.5.1/jspdf.umd.min.js"></script>
+<script defer src="excel.js"></script>
 <style>
   :root { --bg: #f4f2ee; --card: #ffffff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e2ded6; --accent: #8B0000;
     --g0: #c62828; --g1: #b86a00; --g2: #1f7a4d; --g3: #1652a1; --soft: color-mix(in srgb, var(--accent) 8%, #fff); }
@@ -58,8 +59,14 @@
   .benv p { margin: 0 auto 16px; max-width: 52ch; color: #444; }
   .benv .fld { text-align: left; max-width: 340px; margin: 0 auto 16px; }
   .benv .bar { justify-content: center; }
+  @media (max-width: 600px) { .benv { margin-top: 0; padding: 20px 18px; } }
   .avviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: #fff7e3; border: 1px solid #ecd9a0; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
   .avviso > span { flex: 1 1 240px; }
+  .passi { display: flex; gap: 6px; justify-content: center; margin: 0 0 16px; } .passi i { width: 34px; height: 5px; border-radius: 3px; background: var(--line); } .passi i.on { background: var(--accent); }
+  .punti { text-align: left; max-width: 52ch; margin: 0 auto 18px; padding: 0 0 0 22px; color: #444; } .punti li { margin: 6px 0; } .fin .punti { max-width: none; margin: 0 0 8px; }
+  .duefile { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; text-align: left; margin: 0 0 18px; } .duefile > div { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font-size: 14px; } .duefile b { display: block; }
+  .copia { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 8px 14px; margin-bottom: 14px; font-size: 14px; min-height: 48px; } .copia.att { background: #fff7e3; border-color: #ecd9a0; }
+  .copia > span { flex: 1 1 260px; } .copia > span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #1f7a4d; } .copia.att > span::before { background: #b86a00; }
 
   /* elenco */
   .filtri { display: grid; grid-template-columns: minmax(180px, 1fr) auto 190px 170px; gap: 8px; margin: 12px 0 14px; align-items: center; }
@@ -304,7 +311,7 @@
 
   // ---------- archivio sul dispositivo (IndexedDB): cinque tabelle ----------
   const DB = 'suiteScouting'; let db = null;
-  const A = { giocatori: [], oss: [], squadre: [], distinte: [], meta: null, bozza: null };
+  const A = { giocatori: [], oss: [], squadre: [], distinte: [], meta: null, bozza: null, cart: null };
   const TAB = ['giocatori', 'osservazioni', 'squadre', 'distinte', 'info'];
   function apriDb() {
     return new Promise((ok, no) => {
@@ -322,7 +329,7 @@
     return new Promise((ok, no) => {
       const t = db.transaction(TAB, 'readonly'), s = t.objectStore('squadre').getAll(), d = t.objectStore('distinte').getAll();
       const g = t.objectStore('giocatori').getAll(), o = t.objectStore('osservazioni').getAll(), i = t.objectStore('info').getAll();
-      t.oncomplete = () => { A.giocatori = g.result; A.oss = o.result; A.squadre = s.result; A.distinte = d.result; A.meta = i.result.find(x => x.k === 'archivio') || null; A.bozza = i.result.find(x => x.k === 'bozza') || null; ok(); };
+      t.oncomplete = () => { A.giocatori = g.result; A.oss = o.result; A.squadre = s.result; A.distinte = d.result; A.meta = i.result.find(x => x.k === 'archivio') || null; A.bozza = i.result.find(x => x.k === 'bozza') || null; A.cart = i.result.find(x => x.k === 'cartella') || null; ok(); };
       t.onerror = t.onabort = () => no(t.error);
     });
   }
@@ -340,6 +347,14 @@
       t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error || new Error('Scrittura interrotta'));
     });
     await leggi();
+    if (Object.keys(c).some(k => k !== 'info' && k !== 'viaBozza')) copiaPiuTardi();
+  }
+  // cambia solo alcune notizie sull'archivio (ultima copia, cloud…) senza toccare i dati
+  async function segna(k, fn) {
+    if (!db) await apriDb();
+    return new Promise((ok, no) => { const t = db.transaction('info', 'readwrite'), s = t.objectStore('info'), r = s.get(k); let x = null;
+      r.onsuccess = () => { if (r.result) { x = fn(r.result); s.put(x); } };
+      t.oncomplete = () => { if (x) { if (k === 'archivio') A.meta = x; else A.cart = x; } ok(x); }; t.onerror = t.onabort = () => no(t.error); });
   }
   const errScrittura = e => alert('Non sono riuscito a salvare sul dispositivo: ' + ((e && e.name === 'QuotaExceededError') ? 'lo spazio è finito.' : (e && e.message) || 'errore sconosciuto') + '\nI dati scritti restano nella scheda: riprova.');
   const gioc = id => A.giocatori.find(p => p.id === id);
@@ -395,14 +410,117 @@
     catch (e) { if (e && e.name === 'AbortError') return false; }
     const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = file; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return true;
   }
-  async function salvaArchivio() {
-    const m = A.meta, dati = { giocatori: A.giocatori, osservazioni: A.oss, squadre: A.squadre, distinte: A.distinte };
-    const fatto = await salvaBlob(new Blob([JSON.stringify({ app: 'scouting', versione: 1, salvatoIl: new Date().toISOString(), dati }, null, 1)], { type: 'application/json' }), 'scouting_archivio_' + oggi() + '.json', 'application/json', 'Archivio Scouting');
-    if (!fatto) return;
-    try { await scrivi({ info: [Object.assign({}, A.meta || m, { ultimaCopia: Date.now(), modifiche: 0 })] }); } catch (e) { errScrittura(e); return; }
-    toast('Copia dell’archivio salvata'); if (V.n === 'lista') disegna();
+
+  // ---------- copia dei dati: una cartella con la tabella Excel e il file dell'archivio ----------
+  const F_TAB = 'Scouting - tabella.xlsx', F_ARC = 'Scouting - archivio.json', CART_OK = 'showDirectoryPicker' in window;
+  const testoArchivio = quando => JSON.stringify({ app: 'scouting', versione: 1, salvatoIl: quando, dati: { giocatori: A.giocatori, osservazioni: A.oss, squadre: A.squadre, distinte: A.distinte } }, null, 1);
+  function tabella() {
+    const r1 = n => n == null ? '' : Math.round(n * 10) / 10, perNome = (a, b) => nome(a).localeCompare(nome(b), 'it'), gs = A.giocatori.slice().sort(perNome), giu = o => o && o.cons != null ? GIUDIZI[o.cons] : '';
+    const os = gs.flatMap(p => ossDi(p.id).map(o => ({ p, o, v: vociOss(o, p) }))), gg = [['Giocatore', 24], ['Data', 12, 'd'], ['Partita', 24]];
+    const voci = (t, V) => { const l = os.filter(x => x.v === V && Object.keys(x.o.attr).length), c = [...V.tec, ...V.fm]; return l.length ? [{ nome: t, col: [...gg, ...c.map(v => [v[1], Math.max(9, v[1].length + 3), 'n'])], righe: l.map(x => [nome(x.p), x.o.data, x.o.partita, ...c.map(v => x.o.attr[v[0]] || '')]) }] : []; };
+    return creaXlsx([
+      { nome: 'Giocatori', col: [['Cognome', 18], ['Nome', 16], ['Squadra', 22], ['Anno', 8, 'n'], ['Ruolo', 22], ['Altro ruolo', 22], ['Ultimo voto', 12, 'n'], ['Giudizio', 24], ['Osservazioni', 13, 'n'], ['Ultima osservazione', 20, 'd'], ['Piede', 12], ['Altezza (cm)', 13, 'n'], ['Peso (kg)', 11, 'n'], ['Categoria', 26], ['Nazionalità', 16], ['Agente', 18], ['Scadenza contratto', 19], ['Valore stimato', 15], ['Ultima nota', 60, 'w']],
+        righe: gs.map(p => { const l = ossDi(p.id), v = l.find(o => o.voto != null), u = l[0]; return [p.cognome, p.nome, p.squadra, p.anno, p.ruolo, p.ruolo2, v ? v.voto : '', giu(u), l.length, u ? u.data : '', p.piede, p.altezza, p.peso, p.categoria, p.nazionalita, p.agente, p.contratto, p.valore, u ? u.note : '']; }) },
+      { nome: 'Osservazioni', col: [...gg, ['Competizione', 20], ['Livello avversario', 18], ['Voto', 8, 'n'], ['Giudizio', 24], ['Media tecnica', 14, 'n'], ['Media fisico e mentale', 22, 'n'], ['Scout', 18], ['Nota', 70, 'w']],
+        righe: os.map(({ p, o, v }) => [nome(p), o.data, o.partita, o.evento, o.livello, o.voto == null ? '' : o.voto, giu(o), r1(media(o, v.tec)), r1(media(o, v.fm)), o.scout, o.note]) },
+      ...voci('Voci giocatori', VOCI.mov), ...voci('Voci portieri', VOCI.por),
+      { nome: 'Shadow Team', col: [['Shadow Team', 24], ['Modulo', 12], ['Posto', 24], ['Scelta', 9, 'n'], ['Giocatore', 24], ['Anno', 8, 'n'], ['Squadra', 22], ['Note', 50, 'w']],
+        righe: A.squadre.flatMap(q => { const l = Object.keys(q.slots).map(Number).sort((a, b) => a - b).flatMap(i => q.slots[i].map((id, k) => { const p = gioc(id); return p && [q.nome, q.modulo, ruoloPosto(q, i), k + 1, nome(p), p.anno, p.squadra, '']; }).filter(Boolean)); if (!l.length) l.push([q.nome, q.modulo, '', '', '', '', '', '']); l[0][7] = q.note; return l; }) },
+      { nome: 'Distinte', col: [['Data', 12, 'd'], ['Partita', 28], ['Competizione', 20], ['Squadra', 22], ['Numero', 9, 'n'], ['Giocatore', 22], ['Ruolo', 30], ['Interesse', 14], ['Note sulla gara', 50, 'w']],
+        righe: A.distinte.slice().sort((a, b) => (b.data || '').localeCompare(a.data || '')).flatMap(d => { const l = d.giocatori.slice().sort((a, b) => a.lato.localeCompare(b.lato) || (+a.num || 999) - (+b.num || 999)).map(g => [d.data, titDi(d), d.evento, d['squadra' + g.lato] || (g.lato === 'A' ? 'Prima squadra' : 'Seconda squadra'), g.num, g.nome, ruoloG(d, g) || 'Panchina', g.int ? INT[g.int] : '', '']); if (!l.length) l.push([d.data, titDi(d), d.evento, '', '', '', '', '', '']); l[0][8] = d.note; return l; }) },
+      { nome: 'Leggimi', col: [['Come usare questi file', 100, 'w']], righe: [['Tabella creata da Scouting il ' + new Date().toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' }) + '.'], ['Serve per leggere, cercare e stampare i dati. Le modifiche si fanno nell’app: quello che scrivi qui non torna nell’archivio e si perde alla copia successiva.'], ['Per recuperare tutto nell’app usa l’altro file, «' + F_ARC + '»: nell’app tocca Archivio, poi «Apri copia».'], ['Contiene dati personali: tieni i file in un posto protetto da password e non in cartelle condivise.']] }
+    ], getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
   }
-  async function apriFile(file) {
+  const copiaInCorso = { t: null, gira: false, ancora: false, stato: '' };   // stato: '' tutto bene · permesso · altro · manca · excel · errore
+  const copiaPiuTardi = () => { clearTimeout(copiaInCorso.t); copiaInCorso.t = null; if (A.meta && A.cart) copiaInCorso.t = setTimeout(copiaCartella, 1200); };
+  const timbro = async f => { const m = /"salvatoIl":\s*"([^"]+)"/.exec(await f.slice(0, 400).text()); return m ? m[1] : '?'; };
+  const leggiDa = async (dir, n) => { try { return await (await dir.getFileHandle(n)).getFile(); } catch (e) { if (e && e.name === 'NotFoundError') return null; throw e; } };
+  const scriviIn = async (dir, n, dati) => { const w = await (await dir.getFileHandle(n, { create: true })).createWritable(); try { await w.write(dati); await w.close(); } catch (e) { try { await w.abort(); } catch (x) {} throw e; } };
+  const permesso = async (h, chiedi) => { const o = { mode: 'readwrite' }; return !h.queryPermission || await h.queryPermission(o) === 'granted' || (chiedi && await h.requestPermission(o) === 'granted'); };
+  // aggiorna i due file nella cartella; non scrive mai sopra un archivio salvato da un altro dispositivo
+  async function copiaCartella(chiedi) {
+    const C = copiaInCorso; clearTimeout(C.t); C.t = null;
+    if (!A.meta || !A.cart) return false; if (C.gira) { C.ancora = true; return false; }
+    C.gira = true; let ok = false;
+    try {
+      const c = A.cart, dir = c.dir;
+      if (!await permesso(dir, chiedi === true)) C.stato = 'permesso';
+      else {
+        const f = await leggiDa(dir, F_ARC);
+        const ultimo = await segna('cartella', x => x);
+        if (!A.meta || !ultimo) throw new Error('archivio chiuso');
+        if (f && f.size && await timbro(f) !== ultimo.timbro) C.stato = 'altro';
+        else {
+          const n = A.meta.modifiche || 0, quando = new Date().toISOString(), arc = testoArchivio(quando), tab = tabella();
+          if (E) E.contato = false;
+          await scriviIn(dir, F_ARC, arc); await segna('cartella', x => Object.assign(x, { timbro: quando }));
+          await segna('archivio', m => Object.assign(m, { ultimaCopia: Date.now(), modifiche: Math.max(0, (m.modifiche || 0) - n) })); ok = true; C.stato = '';
+          try { await scriviIn(dir, F_TAB, tab); } catch (e) { C.stato = 'excel'; }
+        }
+      }
+    } catch (e) { if (A.cart) C.stato = e && e.name === 'NotFoundError' ? 'manca' : e && e.name === 'NotAllowedError' ? 'permesso' : 'errore'; }
+    C.gira = false; if (C.ancora) { C.ancora = false; copiaPiuTardi(); }
+    aggCopia(); return ok;
+  }
+  // l'utente sceglie dove; se la cartella contiene già un archivio si recupera, non si cancella
+  async function creaCartella() {
+    let dir; try { dir = await window.showDirectoryPicker({ id: 'scouting', mode: 'readwrite', startIn: 'documents' }); if (!await permesso(dir, true)) return false; if (!/scouting/i.test(dir.name)) dir = await dir.getDirectoryHandle('Scouting', { create: true }); }
+    catch (e) { if (!e || e.name !== 'AbortError') alert('Non posso usare questa cartella. Crea una cartella nuova, per esempio «Scouting», e scegli quella.'); return false; }
+    try {
+      const f = await leggiDa(dir, F_ARC); let t = '';
+      if (f && f.size) {
+        t = await timbro(f);
+        if (!A.cart || A.cart.timbro !== t) {
+          let n = null, tot = 0; try { const j = JSON.parse(await f.text()); if (j.app === 'scouting' && j.dati && Array.isArray(j.dati.giocatori)) { n = j.dati.giocatori.length; tot = ['giocatori', 'squadre', 'distinte'].reduce((a, k) => a + (j.dati[k] || []).length, 0); } } catch (e) {}
+          if (n == null) { alert('In questa cartella c’è un file «' + F_ARC + '» che non riesco a leggere. Per non cancellarlo, scegli un’altra cartella.'); return false; }
+          const r = !tot ? 'si' : await finestra('Qui c’è già un archivio', `<p>La cartella «${esc(dir.name)}» contiene un archivio di Scouting (giocatori: <b>${n}</b>).</p><p class="muted small">${A.giocatori.length ? 'I suoi dati si aggiungono a quelli che hai adesso: se una scheda c’è in tutti e due, resta la più recente.' : 'Lo recupero e continui da dove eri rimasto.'}</p>`, [['si', A.giocatori.length ? 'Unisci e usa questa' : 'Recupera l’archivio', 'primary'], ['', 'Annulla', 'ghost']]);
+          if (r !== 'si' || (tot && !await apriFile(f, 'unisci'))) return false;
+        }
+      }
+      await scrivi({ info: [{ k: 'cartella', dir, nome: dir.name, timbro: t }] });
+    } catch (e) { alert('Non sono riuscito a usare la cartella: ' + ((e && e.message) || 'errore sconosciuto')); return false; }
+    await segna('archivio', m => Object.assign(m, { cloud: '' })); copiaInCorso.stato = ''; return copiaCartella();
+  }
+  // all'apertura: permesso ancora valido? un altro dispositivo ha aggiornato la cartella? c'è qualcosa da copiare?
+  async function controllaCartella() { const C = copiaInCorso; try { if (!await permesso(A.cart.dir)) C.stato = 'permesso'; else { const f = await leggiDa(A.cart.dir, F_ARC); if (f && f.size && await timbro(f) !== A.cart.timbro) C.stato = 'altro'; else if (!f || A.meta.modifiche) return copiaCartella(); else { for await (const x of A.cart.dir.values()) break; C.stato = ''; } } } catch (e) { C.stato = e && e.name === 'NotFoundError' ? 'manca' : 'errore'; } aggCopia(); }
+  async function unisciCartella() { try { const f = await leggiDa(A.cart.dir, F_ARC); if (f) { const t = await timbro(f); if (!await apriFile(f, 'unisci')) return; await segna('cartella', x => Object.assign(x, { timbro: t })); } if (await copiaCartella(true)) toast('Archivi uniti e cartella aggiornata'); } catch (e) { copiaInCorso.stato = 'errore'; aggCopia(); } }
+  // iPad, iPhone, Safari, Firefox: i due file si consegnano con un tocco
+  async function copiaFile() {
+    const n = A.meta.modifiche || 0, fs = [new File([tabella()], F_TAB, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), new File([testoArchivio(new Date().toISOString())], F_ARC, { type: 'application/json' })];
+    let dato = false;
+    if ('ontouchend' in document && navigator.canShare && navigator.canShare({ files: fs })) try { await navigator.share({ files: fs }); dato = true; } catch (e) { if (e && e.name === 'AbortError') return false; }
+    if (!dato) for (const f of fs) { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); await new Promise(r => setTimeout(r, 700)); }
+    if (E) E.contato = false;
+    try { await segna('archivio', m => Object.assign(m, { ultimaCopia: Date.now(), modifiche: Math.max(0, (m.modifiche || 0) - n) })); } catch (e) { errScrittura(e); return false; }
+    aggCopia(); return true;
+  }
+  const quandoIt = t => { const d = new Date(t), g = d.toDateString() === new Date().toDateString(); return (g ? 'oggi alle ' : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ' alle ') + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+  // la riga sempre visibile: dove sono i dati e se la copia è aggiornata
+  function vCopia() {
+    const m = A.meta, n = m.modifiche || 0, c = A.cart, s = c && copiaInCorso.stato, b = (a, t, p) => `<button class="${p ? 'btn primary' : 'link'}" data-a="${a}">${t}</button>`, mod = n === 1 ? '1 modifica non ancora copiata' : n + ' modifiche non ancora copiate';
+    const R = s === 'permesso' ? [1, `<b>La cartella «${esc(c.nome)}» è in pausa.</b> Il browser chiede di nuovo il permesso: se compare, scegli «Consenti a ogni visita».`, b('riattiva', 'Riattiva', 1)]
+      : s === 'altro' ? [1, `<b>La cartella «${esc(c.nome)}» è stata aggiornata da un altro dispositivo.</b> Unisci i dati per continuare.`, b('unisciCart', 'Unisci', 1)]
+      : s === 'manca' ? [1, `<b>Non trovo più la cartella «${esc(c.nome)}».</b> Forse è stata spostata o cancellata.`, b('creaCart', 'Scegli la cartella', 1)]
+      : s === 'errore' ? [1, `<b>Non riesco a scrivere nella cartella «${esc(c.nome)}».</b> I dati restano nel browser.`, b('riattiva', 'Riprova', 1)]
+      : s === 'excel' ? [1, '<b>Archivio salvato, tabella no.</b> Se è aperta in Excel, chiudila.', b('riattiva', 'Riprova', 1)]
+      : c ? [0, `Salvato nella cartella «${esc(c.nome)}»${m.ultimaCopia ? ' · ' + quandoIt(m.ultimaCopia) : ''}`, '']
+      : CART_OK ? [1, '<b>I tuoi dati sono solo in questo browser.</b> Crea la cartella: si aggiorna da sola.', b('creaCart', 'Crea la cartella', 1)]
+      : !m.ultimaCopia ? [1, '<b>I tuoi dati sono solo in questo browser.</b> Salvali anche in una cartella tua.', b('copia', 'Salva nella cartella', 1)]
+      : n ? [1, `<b>${mod}</b> · ultima copia ${quandoIt(m.ultimaCopia)}`, b('copia', 'Aggiorna copia', 1)] : [0, `Copia aggiornata · ${quandoIt(m.ultimaCopia)}`, ''];
+    const cl = !c && !m.ultimaCopia ? '' : m.cloud ? b('cloud', m.cloud === 'cartella' ? 'Anche nel cloud ✓' : 'Nel cloud: ' + new Date(m.cloud).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })) : b('cloud', 'Seconda copia nel cloud: manca');
+    return `<div class="copia${R[0] ? ' att' : ''}" id="copiaSt"><span>${R[1]}</span>${R[2]}${cl}</div>`;
+  }
+  function aggCopia() { const x = $('copiaSt'); if (x && A.meta) x.outerHTML = vCopia(); }
+  async function consiglioCloud() {
+    const c = A.cart, r = await finestra('Tieni una seconda copia', `<p>Un dispositivo si può rompere, perdere o cambiare. <b>Se i dati sono solo lì, nessuno li può recuperare</b>, nemmeno chi ha fatto l’app.</p><p>Tieni una copia anche nel tuo cloud personale: Google Drive, iCloud Drive, OneDrive, Dropbox.</p>
+      <ul class="punti"><li>${CART_OK ? 'Il modo più comodo: metti la cartella «Scouting» dentro quella del tuo cloud sul computer. La copia online si aggiorna da sola.' : 'Salva gli stessi due file in una cartella del tuo cloud, e ripetilo ogni tanto.'}</li><li>Sono dati di persone, spesso minorenni: usa un account solo tuo, con password, e <b>mai una cartella condivisa</b>.</li></ul>`,
+      [...(c || A.meta.ultimaCopia ? [['gia', 'La cartella è già nel cloud', 'primary']] : []), CART_OK ? ['cambia', c ? 'Scegli una cartella nel cloud' : 'Crea la cartella nel cloud', c ? '' : 'primary'] : ['ora', 'Salva nel cloud adesso', A.meta.ultimaCopia ? '' : 'primary'], ['', 'Ci penso dopo', 'ghost']]);
+    if (r === 'gia') { await segna('archivio', m => Object.assign(m, { cloud: 'cartella' })); aggCopia(); toast('Perfetto: i tuoi dati sono al sicuro in due posti'); }
+    else if (r === 'cambia') { if (await creaCartella()) { await segna('archivio', m => Object.assign(m, { cloud: 'cartella' })); disegna(); toast('Cartella pronta: si aggiorna da sola'); } else aggCopia(); }
+    else if (r === 'ora' && await copiaFile()) { await segna('archivio', m => Object.assign(m, { cloud: Date.now() })); aggCopia(); toast('Copia salvata'); }
+  }
+  async function finitaGuida() { await segna('archivio', m => Object.assign(m, { guida: 'fatta' })); disegna(); }
+  async function apriFile(file, modoFisso) {
     let f; try { f = JSON.parse(await file.text()); } catch (e) { return alert('File non valido: non è un archivio di Scouting.'); }
     if (!f || f.app !== 'scouting' || !f.dati || !Array.isArray(f.dati.giocatori)) return alert('Questo file non è un archivio di Scouting.');
     const uni = l => [...new Map(l.map(x => [x.id, x])).values()];
@@ -412,19 +530,19 @@
     const ss = uni(L(f.dati.squadre).map(x => pulS(x, ok)).filter(Boolean)), ds = uni(L(f.dati.distinte).map(x => pulD(x, ok)).filter(Boolean));
     if (!gs.length && !ss.length && !ds.length) return alert('Il file non contiene dati di Scouting.');
     let modo = 'unisci';
-    if (A.giocatori.length || A.squadre.length || A.distinte.length) modo = await finestra('Apri archivio', `<p>Il file contiene <b>${gs.length} giocatori</b> e <b>${os.length} osservazioni</b>, ${ss.length} Shadow Team e ${ds.length} distinte. Sul dispositivo ci sono già dei dati (giocatori: ${A.giocatori.length}).</p><p class="muted small">«Unisci» aggiunge quelli nuovi e, se una scheda c’è già, tiene la versione più recente. «Sostituisci» cancella l’archivio attuale.</p>`, [['unisci', 'Unisci', 'primary'], ['sost', 'Sostituisci', 'danger'], ['', 'Annulla', 'ghost']]);
+    if (!modoFisso && (A.giocatori.length || A.squadre.length || A.distinte.length)) modo = await finestra('Apri archivio', `<p>Il file contiene <b>${gs.length} giocatori</b> e <b>${os.length} osservazioni</b>, ${ss.length} Shadow Team e ${ds.length} distinte. Sul dispositivo ci sono già dei dati (giocatori: ${A.giocatori.length}).</p><p class="muted small">«Unisci» aggiunge quelli nuovi e, se una scheda c’è già, tiene la versione più recente. «Sostituisci» cancella l’archivio attuale.</p>`, [['unisci', 'Unisci', 'primary'], ['sost', 'Sostituisci', 'danger'], ['', 'Annulla', 'ghost']]);
     if (!modo) return;
-    if (modo === 'sost' && !confirm('Cancellare l’archivio attuale e mettere al suo posto quello del file? Non si può annullare.')) return;
+    if (modo === 'sost' && !confirm('Cancellare l’archivio attuale e mettere al suo posto quello del file?' + (A.cart ? ' Cambia anche quello nella cartella.' : '') + ' Non si può annullare.')) return;
     const nuovi = (l, vecchi) => { if (modo === 'sost') return l; const m = new Map(vecchi.map(x => [x.id, x])); return l.filter(x => !m.has(x.id) || x.mod > m.get(x.id).mod); };
     const pg = nuovi(gs, A.giocatori), po = nuovi(os, A.oss), ps = nuovi(ss, A.squadre), pd = nuovi(ds, A.distinte), primo = !A.meta;
     try {
       await scrivi({ svuota: modo === 'sost' ? 'dati' : '', giocatori: pg, oss: po, squadre: ps, distinte: pd, info: primo ? [metaNuova()] : [] }, !primo);
     } catch (e) { return errScrittura(e); }
     if (primo) proteggi();
-    toast(pg.length || po.length || ps.length || pd.length ? `Caricati: ${pg.length} giocatori, ${po.length} osservazioni, ${ps.length} Shadow Team, ${pd.length} distinte` : 'Era già tutto nell’archivio'); vai({ n: 'lista' }, true);
+    toast(pg.length || po.length || ps.length || pd.length ? `Caricati: ${pg.length} giocatori, ${po.length} osservazioni, ${ps.length} Shadow Team, ${pd.length} distinte` : 'Era già tutto nell’archivio'); vai({ n: 'lista' }, true); return true;
   }
   const firmaSuite = () => { try { return (localStorage.getItem('posizionamentiCoach') || '').trim(); } catch (e) { return ''; } };
-  const metaNuova = () => ({ k: 'archivio', creato: Date.now(), scout: txt($('benvScout') ? $('benvScout').value : firmaSuite()), ultimaCopia: 0, modifiche: 0 });
+  const metaNuova = () => ({ k: 'archivio', creato: Date.now(), scout: txt($('benvScout') ? $('benvScout').value : firmaSuite()), ultimaCopia: 0, modifiche: 0, guida: 'cartella' });
   // chiede al browser di non cancellare l'archivio quando fa pulizia
   async function proteggi() { try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} }
 
@@ -437,6 +555,7 @@
   function disegna() {
     fermaVoce();
     if (!A.meta) { $('vista').innerHTML = vBenvenuto(); document.body.classList.remove('scrive'); return; }
+    if (A.meta.guida === 'cartella') { $('vista').innerHTML = vCartella(); document.body.classList.remove('scrive'); return; }
     if ((V.n === 'gioc' || V.n === 'cfr') && !gioc(V.id)) V = { n: 'lista' };
     if (V.n === 'form' && !F) V = { n: 'lista' };
     if ((V.n === 'sq' || V.n === 'di') && !apriE()) V = { n: V.n === 'sq' ? 'squadre' : 'distinte' };
@@ -445,21 +564,28 @@
     if (E) { if (E.k === 'di') schedeDi(); disegnaCampo(); disegnaFoglio(); }
     if (V.n === 'lista') disegnaElenco();
   }
-  const vBenvenuto = () => `<section class="card benv"><h2>Crea il tuo archivio</h2>
-    <p>I giocatori che osservi si salvano in una tabella creata su questo dispositivo. Non serve internet e l’archivio non viene inviato a nessuno.</p>
+  const passi = n => `<div class="passi" role="img" aria-label="Passo ${n} di 3">${[1, 2, 3].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</div>`;
+  const vBenvenuto = () => `<section class="card benv">${passi(1)}<h2>I tuoi dati sono solo tuoi</h2>
+    <p>I giocatori che osservi restano su questo dispositivo: non vengono inviati a nessuno. Proprio per questo, <b>se si perdono nessuno può recuperarli</b>. Ti aiuto a metterli al sicuro in due passaggi.</p>
     <label class="fld"><span>Il tuo nome, come firma delle osservazioni</span><input class="in" id="benvScout" value="${esc(firmaSuite())}" placeholder="es. Mario Rossi" autocomplete="off"></label>
-    <div class="bar"><button class="btn primary" data-a="crea">Crea archivio</button><button class="btn" data-a="apri">Apri una copia salvata</button></div>
+    <div class="bar"><button class="btn primary" data-a="crea">Comincia</button><button class="btn" data-a="apri">Ho già un archivio</button></div>
     ${'ontouchend' in document && !navigator.standalone && /iPad|iPhone|Macintosh/.test(navigator.userAgent) ? '<p class="small" style="margin:18px auto 0"><b>Su iPad e iPhone:</b> se vuoi la suite come icona nella schermata Home, aggiungila prima e crea l’archivio da lì. L’icona ha una memoria separata da quella di Safari.</p>' : ''}
     ${voceOk() ? '<p class="muted small" style="margin:18px auto 0">Solo se usi il microfono, la voce la trascrive il servizio del tuo browser (Apple o Google), che può elaborarla via internet.</p>' : ''}
     <p class="muted small" style="margin:10px auto 0">Raccogli solo i dati che ti servono. Se osservi dei minori, informati sulle regole della tua società prima di conservarne i dati.</p></section>`;
 
+  const vCartella = () => `<section class="card benv">${passi(2)}<h2>${CART_OK ? 'Crea la tua cartella' : 'Salva la tua cartella'}</h2>
+    <p>Metto i tuoi dati in una cartella che puoi aprire quando vuoi. Dentro trovi due file:</p>
+    <div class="duefile"><div><b>Tabella Excel</b>Giocatori, osservazioni, Shadow Team e distinte, da leggere e stampare.</div><div><b>Archivio</b>Serve all’app per recuperare tutto, anche su un altro dispositivo.</div></div>
+    <ol class="punti">${CART_OK ? '<li>Si apre una finestra per scegliere il posto. <b>Il migliore è dentro Google Drive, iCloud Drive o simili</b>, se li hai sul computer: così hai anche una copia online.</li><li>Crea lì una cartella nuova, per esempio «Scouting», e selezionala. Il browser non accetta direttamente Documenti o Scrivania.</li><li>Se il browser chiede il permesso di modificare i file, accetta. Da quel momento <b>la cartella si aggiorna da sola</b>.</li>'
+      : 'ontouchend' in document ? '<li>Si apre la finestra di condivisione: tocca <b>«Salva su File»</b>.</li><li>Scegli il posto, crea una cartella nuova, per esempio «Scouting», e salva. <b>Se la metti in iCloud Drive o Google Drive</b> hai anche una copia online.</li><li>Quando aggiungi dati, l’app ti ricorda di aggiornare la copia: salva nello stesso posto e scegli «Sostituisci».</li>'
+      : '<li>I due file finiscono nei tuoi Download.</li><li>Spostali in una cartella tua, per esempio «Scouting», meglio se dentro Google Drive o iCloud Drive.</li><li>Quando aggiungi dati, l’app ti ricorda di aggiornare la copia. Con Chrome o Edge la cartella si aggiorna da sola.</li>'}</ol>
+    <div class="bar"><button class="btn primary" data-a="${CART_OK ? 'creaCart' : 'copia'}">${CART_OK ? 'Crea la cartella' : 'Salva nella cartella'}</button><button class="btn ghost" data-a="dopo">Più tardi</button></div></section>`;
+
   const giud = o => o && o.cons != null ? `<span class="giud" style="--c:var(--g${o.cons})">${GIUDIZI[o.cons]}</span>` : '<span class="muted">Nessun giudizio</span>';
   function vLista() {
-    const m = A.meta, gg = m.ultimaCopia ? Math.floor((Date.now() - m.ultimaCopia) / 864e5) : null;
-    const avvisa = (A.giocatori.length || A.distinte.length) && (m.modifiche >= 10 || (m.modifiche >= 3 && (gg == null || gg >= 7)));
     const b = A.bozza && A.bozza.f;
     return nav('lista') + `${b ? `<div class="avviso"><span>Hai una scheda non finita${b.p && b.p.cognome ? ': <b>' + esc(nome(b.p)) + '</b>' : ''}.</span><button class="btn" data-a="riprendi">Riprendi</button><button class="link" data-a="viaBozza">Elimina</button></div>` : ''}
-      ${avvisa ? `<div class="avviso"><span><b>${m.modifiche} modifiche senza copia.</b> Se il browser cancella i suoi dati, l’archivio si perde: salva una copia in un posto sicuro.</span><button class="btn primary" data-a="copia">Salva copia</button></div>` : ''}
+      ${vCopia()}
       <div class="bar"><button class="btn primary" data-a="nuovo">＋ Nuovo giocatore</button><span class="sp"></span>
         <button class="btn ghost" data-a="pdfElenco"${A.giocatori.length ? '' : ' disabled'}>PDF elenco</button><button class="btn ghost" data-a="archivio">Archivio</button></div>
       <div class="filtri"><input class="in cerca" id="q" type="search" placeholder="Cerca nome o squadra" aria-label="Cerca nome o squadra" value="${esc(filtri.q)}">
@@ -467,7 +593,7 @@
         <select class="in" id="fcons" aria-label="Giudizio"><option value="">Tutti i giudizi</option>${GIUDIZI.map((g, i) => `<option value="${i}"${filtri.cons === String(i) ? ' selected' : ''}>${g}</option>`).join('')}</select>
         <select class="in" id="ford" aria-label="Ordine">${[['recenti', 'Più recenti'], ['voto', 'Voto più alto'], ['cognome', 'Cognome'], ['anno', 'Più giovani']].map(([k, t]) => `<option value="${k}"${filtri.ord === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="lista" id="elenco"></div>
-      <p class="muted small" style="margin:18px 2px 0">Giocatori: ${A.giocatori.length} · osservazioni: ${A.oss.length} · ultima copia: ${m.ultimaCopia ? new Date(m.ultimaCopia).toLocaleDateString('it-IT') : 'mai'}</p>`;
+      <p class="muted small" style="margin:18px 2px 0">Giocatori: ${A.giocatori.length} · osservazioni: ${A.oss.length}</p>`;
   }
   function filtrati() {
     const q = norm(filtri.q).split(' ').filter(Boolean);
@@ -587,7 +713,7 @@
   let tb = null; const bozzaPiuTardi = () => { F.sporco = true; clearTimeout(tb); tb = setTimeout(salvaBozza, 500); };
   function salvaBozza() { clearTimeout(tb); if (!F || !F.sporco || !db || !A.meta) return; A.bozza = { k: 'bozza', f: copia(F) }; try { db.transaction('info', 'readwrite').objectStore('info').put(A.bozza); } catch (e) {} }
   async function viaBozza() { clearTimeout(tb); try { await scrivi({ viaBozza: true }); } catch (e) {} A.bozza = null; }
-  document.addEventListener('visibilitychange', async () => { if (document.hidden) { fermaVoce(); salvaBozza(); salvaE(); } else if (A.meta && !E && V.n !== 'form' && !document.querySelector('.velo, .ante')) { try { await leggi(); if (V.n !== 'form') { const y = scrollY; disegna(); scrollTo(0, y); } } catch (e) {} } });
+  document.addEventListener('visibilitychange', async () => { if (document.hidden) { fermaVoce(); salvaBozza(); salvaE(); if (copiaInCorso.t) copiaCartella(); } else if (A.meta && !E && V.n !== 'form' && !document.querySelector('.velo, .ante')) { try { await leggi(); if (V.n !== 'form') { const y = scrollY; disegna(); scrollTo(0, y); } } catch (e) {} } });
   window.addEventListener('pagehide', () => { salvaBozza(); salvaE(); });
   function cercaDoppio() { if (F.tipo !== 'nuovo' || !$('doppio')) return; const c = norm(F.p.cognome), n = norm(F.p.nome), d = c.length > 1 && A.giocatori.find(x => norm(x.cognome) === c && (!n || !x.nome || norm(x.nome) === n));
     $('doppio').innerHTML = d ? `<div class="avviso" style="margin:12px 0 0"><span>C’è già <b>${esc(nome(d))}</b>${d.squadra ? ' (' + esc(d.squadra) + ')' : ''}.</span><button type="button" class="btn" data-a="usaDoppio" data-id="${esc(d.id)}">Aggiungi a lui l’osservazione</button></div>` : ''; }
@@ -608,14 +734,19 @@
 
   // ---------- comandi ----------
   const AZ = {
-    async crea() { try { await scrivi({ info: [metaNuova()] }); } catch (e) { return errScrittura(e); } proteggi(); vai({ n: 'lista' }, true); toast('Archivio creato su questo dispositivo'); },
+    async crea() { try { await scrivi({ info: [metaNuova()] }); } catch (e) { return errScrittura(e); } proteggi(); vai({ n: 'lista' }, true); },
     apri() { $('file').value = ''; $('file').click(); },
-    copia: salvaArchivio,
+    async copia() { const g = A.meta.guida === 'cartella'; if (!await copiaFile()) return; if (g) await finitaGuida(); toast('Copia salvata'); if (g || !A.meta.cloud) consiglioCloud(); },
+    async creaCart() { const g = A.meta.guida === 'cartella'; if (!await creaCartella()) { aggCopia(); return; } if (g) await finitaGuida(); else disegna(); toast('Cartella pronta: si aggiorna da sola'); if (g || !A.meta.cloud) consiglioCloud(); },
+    async dopo() { await finitaGuida(); consiglioCloud(); },
+    async riattiva() { if (await copiaCartella(true) && !copiaInCorso.stato) toast('Cartella aggiornata'); },
+    unisciCart: unisciCartella, cloud: consiglioCloud,
     async archivio() {
-      const m = A.meta; let prot = false; try { prot = await navigator.storage.persisted(); } catch (e) {}
-      const r = await finestra('Archivio', `<p>Giocatori: <b>${A.giocatori.length}</b> · osservazioni: <b>${A.oss.length}</b> · Shadow Team: <b>${A.squadre.length}</b> · distinte: <b>${A.distinte.length}</b>. Sono salvati solo su questo dispositivo e in questo browser.</p><p class="small">Ultima copia: <b>${m.ultimaCopia ? new Date(m.ultimaCopia).toLocaleDateString('it-IT') : 'mai'}</b> · modifiche dopo la copia: <b>${m.modifiche || 0}</b><br>${prot ? 'Il browser si è impegnato a non cancellare l’archivio da solo.' : 'Il browser può cancellare i dati dei siti che non apri da tempo. Salva spesso una copia.'}</p><p class="muted small">La copia serve anche per passare l’archivio a un altro dispositivo o a un collaboratore. Il file contiene dati personali: conservalo con cura.</p>`, [['copia', 'Salva copia', 'primary'], ['apri', 'Apri copia', ''], ['vuota', 'Elimina tutto', 'danger'], ['', 'Chiudi', 'ghost']]);
-      if (r === 'copia') return salvaArchivio(); if (r === 'apri') return AZ.apri();
-      if (r === 'vuota' && confirm(`Eliminare tutto l’archivio (giocatori: ${A.giocatori.length})? Non si può annullare.`) && confirm('Sei sicuro? Se non hai una copia, i dati sono persi.')) { try { await scrivi({ svuota: 'tutto' }); } catch (e) { return errScrittura(e); } vai({ n: 'lista' }, true); toast('Archivio eliminato'); }
+      const m = A.meta, c = A.cart; let prot = false; try { prot = await navigator.storage.persisted(); } catch (e) {}
+      const r = await finestra('Archivio', `<p>Giocatori: <b>${A.giocatori.length}</b> · osservazioni: <b>${A.oss.length}</b> · Shadow Team: <b>${A.squadre.length}</b> · distinte: <b>${A.distinte.length}</b>.</p><p class="small">${c ? `Cartella: <b>${esc(c.nome)}</b>, aggiornata da sola` : 'Cartella: <b>' + (m.ultimaCopia ? 'salvata da te' : 'non ancora creata') + '</b>'} · ultima copia: <b>${m.ultimaCopia ? quandoIt(m.ultimaCopia) : 'mai'}</b><br>${prot ? 'Il browser si è impegnato a non cancellare l’archivio da solo.' : 'Il browser può cancellare i dati dei siti che non apri da tempo: tieni la copia aggiornata.'}</p><p class="muted small">Per passare a un altro dispositivo usa «Apri copia» e scegli il file «${F_ARC}». I file contengono dati personali: conservali con cura.</p>`,
+        [CART_OK ? ['cart', c ? 'Cambia cartella' : 'Crea la cartella', c ? '' : 'primary'] : ['copia', m.ultimaCopia ? 'Aggiorna copia' : 'Salva nella cartella', 'primary'], ['cloud', 'Seconda copia', ''], ['apri', 'Apri copia', ''], ['vuota', 'Elimina tutto', 'danger'], ['', 'Chiudi', 'ghost']]);
+      if (r === 'cart') return AZ.creaCart(); if (r === 'copia') return AZ.copia(); if (r === 'cloud') return consiglioCloud(); if (r === 'apri') return AZ.apri();
+      if (r === 'vuota' && confirm(`Eliminare tutto l’archivio (giocatori: ${A.giocatori.length})? Non si può annullare.`) && confirm('Sei sicuro? Se non hai una copia, i dati sono persi. I file già salvati nella cartella non vengono cancellati.')) { try { await scrivi({ svuota: 'tutto' }); } catch (e) { return errScrittura(e); } vai({ n: 'lista' }, true); toast('Archivio eliminato'); }
     },
     nuovo() { if (A.bozza) return finestra('Hai una scheda non finita', '<p>Vuoi riprenderla o cominciarne una nuova?</p>', [['si', 'Riprendi', 'primary'], ['no', 'Comincia da capo', 'danger'], ['', 'Annulla', 'ghost']]).then(async r => { if (r === 'si') AZ.riprendi(); else if (r === 'no') { await viaBozza(); apriModulo('nuovo'); } }); apriModulo('nuovo'); },
     riprendi() { const f = A.bozza && A.bozza.f; if (!f || (f.tipo !== 'nuovo' && !gioc(f.p.id))) { viaBozza().then(disegna); return; } F = copia(f); F.da = V; F.sporco = true; vai({ n: 'form' }); cercaDoppio(); },
@@ -913,7 +1044,7 @@
 
   // ---------- avvio ----------
   (async () => {
-    try { history.replaceState({ n: 'lista' }, ''); await apriDb(); await leggi(); disegna(); }
+    try { history.replaceState({ n: 'lista' }, ''); await apriDb(); await leggi(); disegna(); if (A.cart) controllaCartella(); }
     catch (e) { $('vista').innerHTML = `<section class="card benv"><h2>Archivio non disponibile</h2><p>${esc((e && e.message) || 'Il browser non permette di salvare dati.')}</p><p>Se stai navigando in privato, apri la pagina in una finestra normale.</p><button class="btn primary" onclick="location.reload()">Riprova</button></section>`; }
   })();
 })();
