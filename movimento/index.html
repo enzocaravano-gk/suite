@@ -1204,7 +1204,8 @@
     const n = ($('atleta').value || 'analisi').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '');
     return 'Movimento_' + (n || 'analisi') + '_' + ($('data').value || '');
   }
-  async function saveBlob(blob, name, mime, desc) {
+  async function saveBlob(blob, name, mime, desc, pronta) {
+    if (await HomeSuite.salvaFile(blob, name, { pronta }) !== null) return;   // Home Suite › cartella dell'app
     if (window.showSaveFilePicker) {
       try {
         const ext = '.' + name.split('.').pop();
@@ -1224,7 +1225,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast('File scaricato');
   }
-  $('saveBtn').onclick = () => saveBlob(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), fileBase() + '.json', 'application/json', 'Analisi Movimento (JSON)');
+  $('saveBtn').onclick = async () => await HomeSuite.salvaLavoro() === null && saveBlob(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), fileBase() + '.json', 'application/json', 'Analisi Movimento (JSON)');
   $('openBtn').onclick = () => $('jsonInput').click();
   $('jsonInput').onchange = e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;

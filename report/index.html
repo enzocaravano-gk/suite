@@ -1196,6 +1196,8 @@
 window.SuiteFile = (function () {
   let handle = null;
   async function save(obj, name, done) {
+    // va nella cartella dell'app, dentro Home Suite; solo se non si può, il file si consegna come prima
+    if (await HomeSuite.salvaLavoro() !== null) return;
     const data = JSON.stringify(obj, null, 2);
     done = done || function () {};
     if (handle) {
@@ -1399,7 +1401,7 @@ window.SuiteFile = (function () {
                     <span class="btn-text">📄 Esporta PDF</span>
                     <span class="spinner"></span>
                 </button>
-                <button class="btn btn-outline" id="saveFileBtn" title="Salva la partita come file sul dispositivo">💾 Salva file</button>
+                <button class="btn btn-outline" id="saveFileBtn" title="Salva la partita in Home Suite › Report">💾 Salva file</button>
                 <button class="btn btn-outline" id="openFileBtn" title="Apri una partita salvata sul dispositivo">📂 Apri file</button>
                 <button class="btn btn-reset" id="resetBtn">⟲ Nuova partita</button>
             </div>
@@ -1804,8 +1806,9 @@ window.SuiteFile = (function () {
                 document.body.style.overflow = '';
             }
 
-            function savePdf() {
+            async function savePdf() {
                 if (!previewCanvas || savePdfBtn.disabled) return;
+                const pronta = await HomeSuite.pronta(); if (pronta === false || savePdfBtn.disabled) return;
                 savePdfBtn.classList.add('loading');
                 savePdfBtn.disabled = true;
                 const PX_TO_MM = 25.4 / 96;
@@ -1813,12 +1816,17 @@ window.SuiteFile = (function () {
                 // altezza in proporzione esatta all'immagine (+ un soffio contro
                 // gli arrotondamenti), così non nasce mai una seconda pagina
                 const heightMm = widthMm * previewCanvas.height / previewCanvas.width + 0.5;
+                const nomePdfFile = `report-gara_${(S.opponent || 'partita').trim().replace(/[^\w]+/g, '_')}_${S.date || today()}.pdf`;
                 html2pdf().set({
                     margin: 0,
-                    filename: `report-gara_${(S.opponent || 'partita').trim().replace(/[^\w]+/g, '_')}_${S.date || today()}.pdf`,
+                    filename: nomePdfFile,
                     image: { type: 'jpeg', quality: 0.95 },
                     jsPDF: { unit: 'mm', format: [widthMm, heightMm], orientation: 'portrait' }
-                }).from(previewCanvas, 'canvas').save()
+                }).from(previewCanvas, 'canvas').toPdf().get('pdf')
+                    .then(async pdf => {
+                        const blob = pdf.output('blob');
+                        if (await HomeSuite.salvaFile(blob, nomePdfFile, { pronta }) === null) await HomeSuite.consegna(new File([blob], nomePdfFile, { type: 'application/pdf' }));
+                    })
                     .then(closePreview)
                     .catch(err => {
                         console.error('PDF error:', err);
@@ -2126,9 +2134,10 @@ window.SuiteFile = (function () {
                 const date = new Date().toISOString().slice(0, 10);
                 return new File([rosterCsv()], `roster_${date}.csv`, { type: 'text/csv' });
             }
-            $('rosterExportBtn').addEventListener('click', () => {
+            $('rosterExportBtn').addEventListener('click', async () => {
                 if (!roster.some(p => p.name.trim())) { alert('Il roster è vuoto.'); return; }
                 const f = rosterFile();
+                if (await HomeSuite.salvaFile(f, f.name, { id: 'rosa' }) !== null) return;
                 const url = URL.createObjectURL(f);
                 const a = document.createElement('a');
                 a.href = url;

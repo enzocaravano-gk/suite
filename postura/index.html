@@ -799,7 +799,8 @@
     const n = ($('atleta').value || 'analisi').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '');
     return 'Postura_' + (n || 'analisi') + '_' + ($('data').value || '');
   }
-  async function saveBlob(blob, name, mime, desc) {
+  async function saveBlob(blob, name, mime, desc, pronta) {
+    if (await HomeSuite.salvaFile(blob, name, { pronta }) !== null) return;   // Home Suite › cartella dell'app
     if (window.showSaveFilePicker) {
       try {
         const ext = '.' + name.split('.').pop();
@@ -819,7 +820,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast('File scaricato');
   }
-  $('saveBtn').onclick = () => saveBlob(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), fileBase() + '.json', 'application/json', 'Analisi Postura (JSON)');
+  $('saveBtn').onclick = async () => await HomeSuite.salvaLavoro() === null && saveBlob(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), fileBase() + '.json', 'application/json', 'Analisi Postura (JSON)');
   $('openBtn').onclick = () => $('jsonInput').click();
   $('jsonInput').onchange = e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -846,6 +847,7 @@
 
   $('pdfBtn').onclick = async () => {
     if (!pv.front.kind && !pv.back.kind && !pv.side.kind) { alert('Carica almeno una foto in uno dei tre riquadri.'); return; }
+    const pronta = await HomeSuite.pronta(); if (pronta === false) return;   // va chiesto subito, dentro il tocco
     const btn = $('pdfBtn'); btn.disabled = true; const old = btn.textContent; btn.textContent = '⏳ PDF…';
     try {
       if (!window.jspdf) await loadScript(BASE + 'jspdf-2.5.1/jspdf.umd.min.js');
@@ -939,7 +941,7 @@
       const rep = $('reportPostura').value.trim();
       if (rep) { sectionTitle('Report dei risultati'); paragraph(rep); }
       footer();
-      await saveBlob(doc.output('blob'), fileBase() + '.pdf', 'application/pdf', 'PDF');
+      await saveBlob(doc.output('blob'), fileBase() + '.pdf', 'application/pdf', 'PDF', pronta);
     } catch (e) { console.error(e); alert('Errore nella creazione del PDF: ' + (e.message || e)); }
     finally { btn.disabled = false; btn.textContent = old; }
   };

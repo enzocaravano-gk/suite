@@ -8,8 +8,9 @@
    Ogni app deposita i suoi file nel database del browser «homeSuite». Da lì:
    - Chrome ed Edge: la cartella vera si aggiorna da sola;
    - iPad, iPhone, Safari, Firefox: un tocco consegna «Home Suite» già pronta in un solo file.
-   La cartella di un'app nasce la prima volta che l'app ha qualcosa da salvare: per aggiungere
-   un'app basta che chiami HomeSuite.archivio(...) oppure HomeSuite.schede(...).
+   Le cartelle di tutte le app nascono insieme a «Home Suite». Per aggiungere un'app: il nome in APP,
+   poi HomeSuite.archivio(...) oppure HomeSuite.schede(...).
+   PDF, foto, clip e tabelle passano da HomeSuite.salvaFile: finiscono nella cartella dell'app, mai sparsi.
    Regola: un file cambiato da un altro dispositivo non viene mai sovrascritto. */
 (function () {
   'use strict';
@@ -43,7 +44,7 @@
     let p = v.getUint32(i + 16, true);
     for (let k = v.getUint16(i + 10, true); k; k--) {
       const met = v.getUint16(p + 10, true), dim = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), nome = new TextDecoder().decode(b.subarray(p + 46, p + 46 + ln)), off = v.getUint32(p + 42, true);
-      if (!/(^|\/)(__MACOSX|\._)/.test(nome) && vuole(nome)) { const da = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), d = new Blob([b.subarray(da, da + dim)]); out.push([nome, await (met === 0 ? d : new Response(d.stream().pipeThrough(new DecompressionStream('deflate-raw')))).text()]); }
+      if (!/(^|\/)(__MACOSX|\._)/.test(nome) && vuole(nome)) { const da = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), d = new Blob([b.subarray(da, da + dim)]), x = met === 0 ? d : new Response(d.stream().pipeThrough(new DecompressionStream('deflate-raw'))); out.push([nome, /\.(json|txt)$/i.test(nome) ? await x.text() : new Uint8Array(await x.arrayBuffer())]); }
       p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
     }
     return out;
@@ -67,9 +68,10 @@
   async function rileggi() {
     const [l, i] = await Promise.all([tutti(), usa(0, (f, x) => x.getAll())]), g = k => i.find(x => x.k === k);
     S.cart = g('cartella') || null; S.copia = (g('copia') || {}).t || 0; S.cloud = (g('cloud') || {}).v || null; S.ultimo = (g('ultimo') || {}).t || 0; S.entrate = i.filter(x => x.k.startsWith('entrata:')).map(x => x.k.slice(8)); S.viste = i.filter(x => x.k.startsWith('vista:')).map(x => x.k.slice(6));
-    S.file = l.filter(r => !r.via).map(r => ({ p: r.p, app: r.app, nome: r.nome, id: r.id, tit: r.tit, data: r.data, mod: r.mod, libero: r.libero })); S.sporchi = l.filter(r => r.sporco).length; S.daCopiare = l.filter(r => r.daCopiare && !r.via && !r.libero).length; S.pronto = true;
+    S.file = l.filter(r => !r.via).map(r => ({ p: r.p, app: r.app, nome: r.nome, id: r.id, tit: r.tit, data: r.data, mod: r.mod, libero: r.libero, doc: r.doc, sz: r.sz, sporco: r.sporco })); S.sporchi = l.filter(r => r.sporco).length; S.daCopiare = l.filter(r => r.daCopiare && !r.via && !r.libero).length; S.pronto = true;
   }
-  const libero = (l, app, base, id) => { const occ = new Set(l.filter(r => r.app === app && (!id || r.id !== id)).map(r => r.nome.toLowerCase())); let n = base + '.json', k = 2; while (occ.has(n.toLowerCase())) n = base + ' (' + k++ + ').json'; return n; };
+  const libero = (l, app, base, id, est = '.json') => { const occ = new Set(l.filter(r => r.app === app && (!id || r.id !== id)).map(r => r.nome.toLowerCase())); let n = base + est, k = 2; while (occ.has(n.toLowerCase())) n = base + ' (' + k++ + ')' + est; return n; };
+  const estDi = n => (/\.[a-z0-9]{2,5}$/i.exec(n) || [''])[0], MAX = 25e6;   // oltre, un video resta fuori dal deposito e dalla copia
 
   // ---------- depositi ----------
   async function depositaArchivio() {
@@ -134,6 +136,7 @@
       else {
         for await (const x of c.dir.keys()) break;   // la cartella c'è ancora?
         if (!await prendi(c.dir, 'Leggimi.txt')) await scriviIn(c.dir, 'Leggimi.txt', LEGGIMI);
+        for (const a of [...Object.keys(APP), SOC]) await c.dir.getDirectoryHandle(a, { create: true });   // ogni app ha la sua, anche vuota
         for (const r of (await tutti()).filter(x => x.sporco)) {
           try { const e = await scriviUno(c.dir, r); if (e === 'altro') { stato = 'altro'; altro = r.app; } else if (e) fatti++; }
           catch (e) { if (e && e.name === 'NotAllowedError') throw e; if (r.libero) { stato = stato || 'tabella'; altro = altro || r.app; } else throw e; }
@@ -150,11 +153,11 @@
     const mia = await impronta(r.dati); let nome = r.nome;
     if (cera && !r.libero && cera !== r.impr && cera !== mia) {   // l'ha cambiato qualcun altro
       if (r.app === SOC) await scriviIn(dir, SOC + ' - precedente.json', await f.text());
-      else if (!r.id) return 'altro';
-      else { const l = await tutti(), nomi = []; for await (const k of dir.keys()) nomi.push({ app: r.app, nome: k }); nome = libero([...l.filter(x => x.p !== r.p), ...nomi], r.app, r.nome.replace(/( \(\d+\))?\.json$/, '')); avviso('«' + r.nome.replace(/\.json$/, '') + '» era cambiata su un altro dispositivo: tengo tutte e due'); }
+      else if (!r.id && !r.doc) return 'altro';
+      else { const l = await tutti(), nomi = []; for await (const k of dir.keys()) nomi.push({ app: r.app, nome: k }); const est = estDi(r.nome); nome = libero([...l.filter(x => x.p !== r.p), ...nomi], r.app, r.nome.slice(0, r.nome.length - est.length).replace(/ \(\d+\)$/, ''), '', est); if (!r.doc) avviso('«' + r.nome.replace(/\.json$/, '') + '» era cambiata su un altro dispositivo: tengo tutte e due'); }
     }
     if (cera !== mia || nome !== r.nome) await scriviIn(dir, nome, r.dati);
-    const g = await prendi(dir, nome), dopo = x => { x.impr = mia; x.sporco = false; x.lm = g ? g.lastModified : 0; x.sz = g ? g.size : 0; };
+    const g = await prendi(dir, nome), dopo = x => { x.impr = mia; x.sporco = false; x.lm = g ? g.lastModified : 0; x.sz = g ? g.size : 0; if (x.doc) x.dati = null; };   // il documento sta nella cartella: qui basta sapere che c'è
     if (nome === r.nome) await usa(1, s => { const q = s.get(r.p); q.addEventListener('success', () => { const x = q.result; if (!x) return; if (x.mod === r.mod) dopo(x); else x.impr = mia; s.put(x); }); });
     else await usa(1, s => { const q = s.get(r.p); q.addEventListener('success', () => { const x = q.result; if (!x) return; s.delete(r.p); const fermo = x.mod === r.mod; x.nome = nome; x.p = r.app + '/' + nome; dopo(x); if (!fermo) x.sporco = true; s.put(x); }); });
     return true;
@@ -181,7 +184,8 @@
   }
   const appDi = o => { if (!o) return ''; if (!o.app && o.meta && Array.isArray(o.exercises)) return 'Lavagna'; if (o.app === 'societa') return SOC; return Object.keys(APP).find(k => APP[k][0] === o.app) || ''; };
 
-  async function scegli() {
+  const leggiDoc = async (r, rad) => { if (r.dati) return r.dati; try { const f = await prendi(await rad.getDirectoryHandle(r.app), r.nome); return f ? new Uint8Array(await f.arrayBuffer()) : null; } catch (e) { return null; } };
+  async function scegli(dopoCloud) {
     let d, posto = '';
     try {
       d = await window.showDirectoryPicker({ id: 'homesuite', mode: 'readwrite', startIn: 'documents' }); if (!await permesso(d, true)) return false;
@@ -191,6 +195,7 @@
       }
     } catch (e) { if (!e || e.name !== 'AbortError') alert('Il browser non mi lascia scrivere in questo posto. Scegline un altro.'); return false; }
     const prima = await info('cartella'); let uguale = false; try { uguale = !!prima && await prima.dir.isSameEntry(d); } catch (e) {}
+    if (prima && !uguale) for (const r of (await tutti()).filter(x => x.doc && !x.via && !x.dati)) { const b = await leggiDoc(r, prima.dir); await ritocca(r.p, r.mod, x => { x.dati = b; x.via = !b; }); }
     await usa(1, (f, i) => { i.put({ k: 'cartella', dir: d, nome: (posto ? posto + ' › ' : '') + RADICE }); if (!uguale) { i.delete('cloud'); const q = f.openCursor(); q.addEventListener('success', () => { const c = q.result; if (!c) return; const r = c.value; if (r.via) c.delete(); else { r.impr = ''; r.lm = 0; r.sporco = true; c.update(r); } c.continue(); }); } });
     await rileggi();
     if (!uguale) {   // una Home Suite già usata: prima si riprende quello che c'è
@@ -198,7 +203,7 @@
       for (const a of Object.keys(APP)) if (!ARCHIVI.includes(a)) try { await leggiCartella(a); } catch (e) {}
     }
     await deposita(true); await sincronizza(); if (S.stato && S.stato !== 'altro' && S.stato !== 'tabella') { disegna(); return false; }
-    if (C && C.collegata) await C.collegata(); avviso('Creata: ' + S.cart.nome); disegna(); if (S.stato === 'altro' && C && S.altro === C.nome) await unisci(); else if (!S.cloud) await cloud(); return true;
+    if (C && C.collegata) await C.collegata(); avviso('Creata: ' + S.cart.nome); disegna(); if (S.stato === 'altro' && C && S.altro === C.nome) await unisci(); else if (!S.cloud && dopoCloud !== true) await cloud(); return true;
   }
   // un archivio arrivato da un altro dispositivo, dalla cartella o da una copia: lo unisce l'app a cui appartiene
   async function unisci() {
@@ -212,31 +217,111 @@
     await deposita(true); await sincronizza(); avviso(vuoto ? 'Archivio recuperato' : 'Archivi uniti');
   }
 
+  // ---------- tutto quello che si salva dall'app finisce nella sua cartella ----------
+  // true = la cartella è pronta · false = l'utente ha rinunciato · null = qui si consegna il file come prima.
+  // Va chiamata subito, dentro il tocco: se il PDF ci mette tanto, dopo il browser non lascia più chiedere niente
+  let appena = false;   // la cartella è appena nata: dopo il primo file si propone la seconda copia nel cloud
+  async function pronta() {
+    if (!PICK || !C || (C.mostra && !C.mostra(S))) return null; if (!S.pronto) await rileggi();
+    if (S.cart) try { if (!await permesso(S.cart.dir, true)) { avviso('Per salvare in Home Suite serve il permesso: riprova e scegli «Consenti»'); return false; } for await (const x of S.cart.dir.keys()) break; return true; } catch (e) { if (!e || e.name !== 'NotFoundError') { console.warn('Home Suite', e); return null; } }
+    const r = await finestra(S.cart ? 'Non trovo più Home Suite' : 'Dove tengo i tuoi file?', `<p>Scegli il posto${S.cart ? '' : ', una volta sola'}: creo «Home Suite» con <b>una cartella per ogni app</b>. Da lì in poi tutto quello che salvi da ${esc(C.nome)} va nella sua cartella, senza altre domande.</p>`, [['si', 'Scegli dove', 'p'], ['uno', 'Salva solo questo file altrove'], ['', 'Annulla']]);
+    if (r === 'si') return appena = await scegli(true); return r === 'uno' ? null : false;
+  }
+  const dove = () => RADICE + ' › ' + C.nome;
+  // PDF, foto, clip, tabelle. Stesso documento dello stesso lavoro: si aggiorna. Immagini e video: sempre uno nuovo
+  async function salvaFile(blob, nome, o = {}) {
+    if (!C) return null; if (tipo === 'schede' && o.id == null) await deposita(true);   // così il documento sa di quale lavoro è
+    const app = C.nome, wid = o.id != null ? String(o.id) : attuale(), ok = o.pronta !== undefined ? o.pronta : await pronta();
+    if (ok === false) return false; if (PICK && ok === null) return null; if (!PICK && (blob.size > MAX || (C.mostra && !C.mostra(S)))) return null;
+    const dati = new Uint8Array(await blob.arrayBuffer()), base = await impronta(dati), est = estDi(nome), orig = pulito(nome.slice(0, nome.length - est.length)) + est, t = Date.now(); let p = '';
+    await inFila(async () => {
+      const l = await tutti(), miei = l.filter(r => r.doc && r.app === app && !r.via && r.orig === orig), r = miei.find(x => x.base === base) || (/^(image|video)\//.test(blob.type) ? null : miei.find(x => x.wid === wid));
+      const n = r ? r.nome : libero(l, app, orig.slice(0, orig.length - est.length), '', est); p = app + '/' + n;
+      await metti({ p, app, nome: n, orig, doc: true, wid, base, impr: r ? r.impr : '', creato: r ? r.creato : t, mod: t, sz: dati.length, sporco: true, daCopiare: true, dati }); await dopo();
+    });
+    if (!PICK) return null;
+    await sincronizza(); const r = (await tutti()).find(x => x.doc && x.app === app && x.orig === orig && x.mod === t);
+    if (r && r.sporco) { avviso('Non riesco a scrivere nella cartella: lo tengo qui e riprovo da solo'); return true; }
+    avviso('Salvato in ' + dove()); if (appena && !S.cloud) setTimeout(cloud, 1500); appena = false; return true;
+  }
+  // «Salva file» di una scheda: il lavoro è già un file della cartella, va solo aggiornato adesso
+  async function salvaLavoro() {
+    if (!C || tipo !== 'schede') return null; if (!foto()) { avviso('Qui non c’è ancora niente da salvare'); return false; }
+    if (!PICK) return await salvaTutto() ? true : false;
+    const ok = await pronta(); if (ok !== true) return ok; await deposita(true); const r = S.file.find(x => x.app === C.nome && x.id === attuale());
+    if (r) try { if (!await prendi(await S.cart.dir.getDirectoryHandle(C.nome, { create: true }), r.nome)) await ritocca(r.p, null, x => { x.sporco = true; }); } catch (e) {}
+    await sincronizza(); const q = r && await uno(r.p); if (q && q.sporco) { avviso('Non riesco a scrivere nella cartella: i dati restano nel browser'); return true; }
+    avviso('Salvato in ' + dove()); if (appena && !S.cloud) setTimeout(cloud, 1500); appena = false; return true;
+  }
+  // consegna un file da mandare a qualcuno: foglio di condivisione, oppure Download
+  async function consegna(f) {
+    if (TOCCO && navigator.canShare && navigator.canShare({ files: [f] })) try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
+    const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); return true;
+  }
+  async function invia(p) {
+    const r = await uno(p); if (!r) return; const d = r.dati || (S.cart && await permesso(S.cart.dir, true) && await leggiDoc(r, S.cart.dir)); if (!d) return avviso('Questo file non è più nella cartella');
+    const e = estDi(r.nome).toLowerCase(), m = { '.pdf': 'application/pdf', '.png': 'image/png', '.json': 'application/json', '.csv': 'text/csv', '.mp4': 'video/mp4', '.webm': 'video/webm' }[e] || ''; await consegna(new File([d], r.nome, { type: m }));
+  }
+  const cancella = p => inFila(async () => { const q = await uno(p); if (!q) return; if (q.impr) await metti({ p: q.p, app: q.app, nome: q.nome, via: true, impr: q.impr, sporco: true, mod: Date.now() }); else await togli(q.p); if (C && q.id && q.app === C.nome && q.id === attuale()) { gen++; segnaId(''); const f = foto(); ultimaS = f ? f.s : ''; } await dopo(); });
+  const misura = n => n > 999999 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round((n || 0) / 1000)) + ' KB', docDi = a => S.file.filter(r => r.doc && r.app === a);
+  async function documenti(a) {
+    if (S.cart) try { if (await permesso(S.cart.dir)) { const d = await S.cart.dir.getDirectoryHandle(a, { create: true }); for (const r of docDi(a)) if (!r.sporco && !await prendi(d, r.nome)) await togli(r.p); await rileggi(); } } catch (e) { console.warn(e); }   // tolti a mano dalla cartella
+    const righe = () => docDi(a).sort((x, y) => y.mod - x.mod).map(r => `<div class="hs-r"><span class="hs-apri"><b>${esc(r.nome)}</b><small>${quandoIt(r.mod)} · ${misura(r.sz)}</small></span><button type="button" class="hs-x hs-i" data-inv="${esc(r.p)}" aria-label="Invia ${esc(r.nome)}">Invia</button><button type="button" class="hs-x" data-via="${esc(r.p)}" aria-label="Elimina ${esc(r.nome)}">Elimina</button></div>`).join('') || '<p class="hs-p">Nessun documento.</p>';
+    if (await finestra(a + ' · documenti', `<div class="hs-el">${righe()}</div>`, [['su', 'Indietro'], ['', 'Chiudi']], async (e, fine, v) => { const i = e.target.closest('[data-inv]'), d = e.target.closest('[data-via]'); if (i) return invia(i.dataset.inv); if (!d || !confirm(`Eliminare «${d.dataset.via.split('/').pop()}»${S.cart ? ', anche dalla cartella' : ''}? Non si può annullare.`)) return; await cancella(d.dataset.via); v.querySelector('.hs-el').innerHTML = righe(); }) === 'su') return pannello();
+  }
+
+  // ---------- un PDF vero, senza passare dalla stampa ----------
+  // pagina isolata con i suoi stili; i blocchi si impilano su fogli A4 e non si spezzano, se non sono più alti di un foglio
+  async function creaPdf({ testa, corpo, blocchi, piede }) {
+    const lib = new URL('../vendor/html2pdf-0.10.1/html2pdf.bundle.min.js', document.baseURI).href, q = document.createElement('iframe'), LX = 190, LY = 275, PX = 718; q.setAttribute('aria-hidden', 'true'); q.tabIndex = -1; q.style.cssText = `position:fixed;left:-3000px;top:0;width:${PX}px;height:1040px;border:0;visibility:hidden`;
+    try {
+      await new Promise((ok, no) => { q.onload = ok; q.onerror = no; q.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><base href="${esc(document.baseURI)}">${testa}<style>html,body{background:#fff!important;margin:0!important;padding:0!important;width:${PX}px}</style><script src="${lib}"><\/script></head><body>${corpo}</body></html>`; document.body.appendChild(q); });
+      const w = q.contentWindow, d = q.contentDocument; if (!w.html2pdf) throw new Error('Libreria PDF non caricata'); if (d.fonts) await d.fonts.ready; await Promise.all([...d.images].map(i => i.complete || new Promise(ok => { i.onload = i.onerror = ok; })));
+      // i disegni vanno misurati e trasformati in immagini: la libreria da sola li rimpicciolisce o li taglia
+      for (const v of [...d.querySelectorAll('svg')].filter(v => !v.parentElement.closest('svg'))) { const m = v.getBoundingClientRect(), st = w.getComputedStyle(v); if (!m.width || !m.height) continue; const c = v.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); if (!c.getAttribute('viewBox')) c.setAttribute('viewBox', `0 0 ${m.width} ${m.height}`); c.setAttribute('width', m.width * 3); c.setAttribute('height', m.height * 3); c.style.cssText = `font-family:${st.fontFamily};color:${st.color}`;
+        const i = new Image(); try { await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c)); }); } catch (e) { continue; }
+        const g = d.createElement('img'), k = document.createElement('canvas'); k.width = m.width * 3; k.height = m.height * 3; k.getContext('2d').drawImage(i, 0, 0, k.width, k.height); g.style.cssText = `position:${st.position};left:${st.left};top:${st.top};width:${m.width}px;height:${m.height}px;margin:${st.margin};display:${st.display};z-index:${st.zIndex};opacity:${st.opacity}`; const pronto = new Promise(ok => { g.onload = g.onerror = ok; }); g.src = k.toDataURL('image/png'); await pronto; v.replaceWith(g); }
+      const pdf = await w.html2pdf().set({ jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from('<p></p>').toPdf().get('pdf'); let y = 10, pag = 1; const giu = () => { pdf.addPage('a4', 'portrait'); pag++; y = 10; };
+      pdf.setFillColor(255, 255, 255); pdf.rect(0, 0, 210, 297, 'F');
+      for (const b of blocchi(d)) {
+        if (!b || !b.getBoundingClientRect().height) continue; const cv = await w.html2pdf().set({ margin: 0, jsPDF: { unit: 'mm', format: [LX, 400] }, html2canvas: { scale: 2.5, logging: false, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 } }).from(b).toCanvas().get('canvas'), k = LX / cv.width; let da = 0;
+        if (y > 10 && y + cv.height * k > 10 + LY) giu();
+        while (da < cv.height) {
+          let h = Math.min(cv.height - da, Math.floor((10 + LY - y) / k)); if (da + h < cv.height) { const x = cv.getContext('2d'); for (let z = h; z > h * .7; z -= 2) { const g = x.getImageData(0, da + z, cv.width, 1).data; let vuota = true; for (let i = 4; i < g.length; i += 4) if (Math.abs(g[i] - g[i - 4]) > 24 && i > g.length * .03 && i < g.length * .97) { vuota = false; break; } if (vuota) { h = z; break; } } }
+          const c = document.createElement('canvas'); c.width = cv.width; c.height = h; c.getContext('2d').drawImage(cv, 0, da, cv.width, h, 0, 0, cv.width, h); pdf.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 10, y, LX, h * k); c.width = c.height = 0; da += h; y += h * k + 3; if (da < cv.height) giu();
+        } cv.width = cv.height = 0;
+      }
+      for (let i = 1; i <= pag; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(150); if (piede) pdf.text(piede, 200, 292, { align: 'right' }); if (pag > 1) pdf.text(i + ' / ' + pag, 10, 292); }
+      return new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });   // fatto qui: un Blob nato nella pagina a parte muore con lei
+    } finally { q.remove(); }
+  }
+
   // ---------- la copia in un solo file (iPad, iPhone, Safari, Firefox) ----------
   async function salvaTutto() {
-    await deposita(true); const l = (await tutti()).filter(r => !r.via); if (!l.length) { avviso('Non c’è ancora niente da salvare'); return false; }
-    const d = new Date(), f = new File([creaZip([[RADICE + '/Leggimi.txt', LEGGIMI], ...l.map(r => [RADICE + '/' + r.p, r.dati])])], RADICE + ' ' + giorno(d) + ' ' + due(d.getHours()) + '.' + due(d.getMinutes()) + '.zip', { type: 'application/zip' }); let dato = false;
+    await deposita(true); const l = [], fuori = []; for (const r of (await tutti()).filter(x => !x.via)) { if (r.doc && !r.dati) { const d = r.sz <= MAX && S.cart && await permesso(S.cart.dir) ? await leggiDoc(r, S.cart.dir) : null; if (!d) { fuori.push(r); continue; } r.dati = d; } l.push(r); } if (!l.length) { avviso('Non c’è ancora niente da salvare'); return false; }
+    const d = new Date(), f = new File([creaZip([[RADICE + '/Leggimi.txt', LEGGIMI], ...[...Object.keys(APP), SOC].map(a => [RADICE + '/' + a + '/', '']), ...l.map(r => [RADICE + '/' + r.p, r.dati])])], RADICE + ' ' + giorno(d) + ' ' + due(d.getHours()) + '.' + due(d.getMinutes()) + '.zip', { type: 'application/zip' }); let dato = false;
     if (TOCCO && navigator.canShare && navigator.canShare({ files: [f] })) for (let k = 0; k < 2 && !dato; k++) try { await navigator.share({ files: [f] }); dato = true; } catch (e) { if (e && e.name === 'AbortError') return false; if (!e || e.name !== 'NotAllowedError' || k) break; if (!await finestra('La copia è pronta', '<p>Tocca «Salva», poi «Salva su File», e scegli il posto.</p>', [['si', 'Salva', 'p'], ['', 'Annulla']])) return false; }
     if (!dato) { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
     const m = new Map(l.map(r => [r.p, r.mod])); await usa(1, (s, i) => { i.put({ k: 'copia', t: Date.now() }); const q = s.openCursor(); q.addEventListener('success', () => { const c = q.result; if (!c) return; if (m.get(c.value.p) === c.value.mod) { c.value.daCopiare = false; c.update(c.value); } c.continue(); }); });
-    await rileggi(); disegna(); avviso(dato ? 'Home Suite salvata' : 'Home Suite salvata nei Download'); if (!S.cloud && !PICK) await cloud(); return true;
+    await rileggi(); disegna(); avviso((dato ? 'Home Suite salvata' : 'Home Suite salvata nei Download') + (fuori.some(r => r.sz > MAX) ? ' (i video grandi restano nella cartella)' : '')); if (!S.cloud && !PICK) await cloud(); return true;
   }
   function apriFile(accetta) { return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = accetta; i.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(i); i.addEventListener('change', () => { ok(i.files[0] || null); setTimeout(() => i.remove(), 0); }); i.addEventListener('cancel', () => { ok(null); i.remove(); }); i.click(); }); }
   async function recupera(file) {
     file = file || await apriFile('.zip,.json,application/zip,application/json'); if (!file) return; let l;
-    try { l = /\.zip$/i.test(file.name) || file.type === 'application/zip' ? await leggiZip(file, n => /\.json$/i.test(n)) : [[file.name, await file.text()]]; } catch (e) { return alert('Non riesco ad aprire questo file. Scegli la copia «' + RADICE + '».'); }
-    const ent = [], rec = await tutti(); let n = 0, gia = 0, soc = 0; const c = { app: {} };
-    for (const [p, t] of l) { let o; try { o = JSON.parse(t); } catch (e) { continue; } const a = appDi(o), nome = pulito(p.split('/').pop().replace(/\.json$/i, '')) + '.json';
+    try { l = /\.zip$/i.test(file.name) || file.type === 'application/zip' ? await leggiZip(file, n => /\.(json|pdf|png|csv|mp4|webm)$/i.test(n)) : [[file.name, await file.text()]]; } catch (e) { return alert('Non riesco ad aprire questo file. Scegli la copia «' + RADICE + '».'); }
+    const ent = [], rec = await tutti(); let n = 0, gia = 0, soc = 0, nd = 0; const c = { app: {} };
+    const doc = async (p, t) => { const [nome, a] = p.split('/').reverse(), b = byte(t); if (!APP[a] || rec.some(r => r.p === a + '/' + nome)) return; const x = { p: a + '/' + nome, app: a, nome, orig: nome.replace(/ \(\d+\)(?=\.\w+$)/, ''), doc: true, wid: '', base: await impronta(b), impr: '', creato: Date.now(), mod: Date.now(), sz: b.length, sporco: true, daCopiare: false, dati: b }; await metti(x); rec.push(x); nd++; };
+    for (const [p, t] of l) { if (!/\.json$/i.test(p)) { await doc(p, t); continue; } let o; try { o = JSON.parse(t); } catch (e) { continue; } const a = appDi(o), nome = pulito(p.split('/').pop().replace(/\.json$/i, '')) + '.json';
       if (a === SOC) { if (!/precedente/.test(nome)) soc += prendiSocieta(o); continue; } if (!a) continue;
-      if (ARCHIVI.includes(a)) { if (a !== 'Match' || o._match === 'archivio') { ent.push(a); await mettiInfo({ k: 'entrata:' + a, t }); } continue; }
+      if (ARCHIVI.includes(a)) { if (l.length > 1 && nome !== a + ' - archivio.json') { await doc(p, t); continue; } if (a !== 'Match' || o._match === 'archivio') { ent.push(a); await mettiInfo({ k: 'entrata:' + a, t }); } continue; }
       const x = daFile(a, nome, t), r = rec.find(y => y.app === a && y.id === x.id && !y.via); if (r && r.mod >= x.mod) { gia++; continue; }
       const nn = r ? r.nome : libero(rec, a, nome.replace(/( \(\d+\))?\.json$/i, '')), nuovo = Object.assign(x, { p: a + '/' + nn, nome: nn, impr: r ? r.impr : '', sporco: true, daCopiare: false }); await metti(nuovo); rec.push(nuovo); n++; c.app[a] = 1; }
-    if (!n && !gia && !soc && !ent.length) return alert('In questo file non ci sono dati delle app della suite.');
+    if (!n && !gia && !soc && !nd && !ent.length) return alert('In questo file non ci sono dati delle app della suite.');
     ultimaSoc = null; await deposita(); await rileggi(); disegna(); sincronizza();
     if (C && ent.includes(C.nome)) return unisci();
-    await finestra('Copia aperta', `<p>${n ? `Lavori recuperati: <b>${n}</b> (${esc(Object.keys(c.app).join(', '))}).` : 'I lavori c’erano già tutti.'}${soc ? ' Ho ripreso anche i dati della società.' : ''}</p>${ent.length ? `<p>Per finire, apri <b>${esc(ent.join(', '))}</b>: ti chiederà di recuperare l’archivio.</p>` : ''}`, [['ok', 'Ho capito', 'p']]); if (soc) location.reload();
+    await finestra('Copia aperta', `<p>${n ? `Lavori recuperati: <b>${n}</b> (${esc(Object.keys(c.app).join(', '))}).` : 'I lavori c’erano già tutti.'}${nd ? ` Documenti: <b>${nd}</b>.` : ''}${soc ? ' Ho ripreso anche i dati della società.' : ''}</p>${ent.length ? `<p>Per finire, apri <b>${esc(ent.join(', '))}</b>: ti chiederà di recuperare l’archivio.</p>` : ''}`, [['ok', 'Ho capito', 'p']]); if (soc) location.reload();
   }
-  const LEGGIMI = '﻿HOME SUITE\r\n\r\nQui ci sono i dati delle tue app, una cartella per ogni app.\r\nI file che finiscono con .json si aprono dalle app, non con un doppio clic.\r\nLe tabelle Excel servono solo per leggere: le modifiche fatte lì non tornano nell’app.\r\n\r\nPer recuperare tutto su un altro dispositivo:\r\n- con Chrome o Edge: apri la suite, tocca «Scegli dove» e scegli il posto dove si trova questa cartella;\r\n- con iPad, iPhone o Safari: apri la suite, tocca «Home Suite», poi «Recupera da una copia».\r\n\r\nAttenzione: contiene dati personali, anche di minori. Non metterla in cartelle condivise.\r\n';
+  const LEGGIMI = '﻿HOME SUITE\r\n\r\nQui ci sono i dati delle tue app, una cartella per ogni app: ci trovi i lavori, i PDF, le foto e le clip salvati da quella app.\r\nI file che finiscono con .json si aprono dalle app, non con un doppio clic.\r\nLe tabelle Excel servono solo per leggere: le modifiche fatte lì non tornano nell’app.\r\n\r\nPer recuperare tutto su un altro dispositivo:\r\n- con Chrome o Edge: apri la suite, tocca «Scegli dove» e scegli il posto dove si trova questa cartella;\r\n- con iPad, iPhone o Safari: apri la suite, tocca «Home Suite», poi «Recupera da una copia».\r\n\r\nAttenzione: contiene dati personali, anche di minori. Non metterla in cartelle condivise.\r\n';
 
   // ---------- quello che si vede ----------
   let tv = null; function avviso(m) { let t = document.getElementById('hsAvviso'); if (!t) { t = document.createElement('div'); t.id = 'hsAvviso'; t.className = 'hs-avv'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(tv); tv = setTimeout(() => { t.hidden = true; }, 3000); }
@@ -272,10 +357,10 @@
   const dataIt = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   async function elenco() {
     await deposita(true); if (S.cart) try { await leggiCartella(C.nome); } catch (e) { console.warn(e); } disegna();
-    const righe = () => lavori().sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.mod - a.mod).map(r => `<div class="hs-r${r.id === attuale() ? ' on' : ''}"><button type="button" class="hs-apri" data-p="${esc(r.p)}"><b>${esc((r.tit || C.uno.charAt(0).toUpperCase() + C.uno.slice(1)) + ((/ \(\d+\)(?=\.json$)/i.exec(r.nome) || [''])[0]))}</b><small>${dataIt(r.data)}${r.id === attuale() ? ' · aperta adesso' : ''}</small></button><button type="button" class="hs-x" data-via="${esc(r.p)}" aria-label="Elimina ${esc(r.tit || C.uno)}">Elimina</button></div>`).join('') || `<p class="hs-p">Ancora niente: ${esc(C.uno)} compare qui appena scrivi qualcosa.</p>`;
+    const righe = () => lavori().sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.mod - a.mod).map(r => `<div class="hs-r${r.id === attuale() ? ' on' : ''}"><button type="button" class="hs-apri" data-p="${esc(r.p)}"><b>${esc((r.tit || C.uno.charAt(0).toUpperCase() + C.uno.slice(1)) + ((/ \(\d+\)(?=\.json$)/i.exec(r.nome) || [''])[0]))}</b><small>${dataIt(r.data)}${r.id === attuale() ? ' · aperta adesso' : ''}</small></button><button type="button" class="hs-x hs-i" data-inv="${esc(r.p)}" aria-label="Invia ${esc(r.tit || C.uno)}">Invia</button><button type="button" class="hs-x" data-via="${esc(r.p)}" aria-label="Elimina ${esc(r.tit || C.uno)}">Elimina</button></div>`).join('') || `<p class="hs-p">Ancora niente: ${esc(C.uno)} compare qui appena scrivi qualcosa.</p>`;
     let scelto = ''; const x = await finestra(C.elenco, `<div class="hs-el">${righe()}</div>`, [['', 'Chiudi']], async (e, fine, v) => {
-      const a = e.target.closest('[data-p]'), d = e.target.closest('[data-via]'); if (a) { scelto = a.dataset.p; fine('apri'); }
-      if (d) { const r = S.file.find(y => y.p === d.dataset.via); if (!r || !confirm(`Eliminare «${r.nome.replace(/\.json$/, '')}»${S.cart ? ', anche dalla cartella' : ''}? Non si può annullare.`)) return; await inFila(async () => { const q = await uno(r.p); if (!q) return; if (q.impr) await metti({ p: q.p, app: q.app, nome: q.nome, via: true, impr: q.impr, sporco: true, mod: Date.now() }); else await togli(q.p); if (r.id === attuale()) { gen++; segnaId(''); const f = foto(); ultimaS = f ? f.s : ''; } await dopo(); }); v.querySelector('.hs-el').innerHTML = righe(); } });
+      const a = e.target.closest('[data-p]'), d = e.target.closest('[data-via]'), i = e.target.closest('[data-inv]'); if (i) return invia(i.dataset.inv); if (a) { scelto = a.dataset.p; fine('apri'); }
+      if (d) { const r = S.file.find(y => y.p === d.dataset.via); if (!r || !confirm(`Eliminare «${r.nome.replace(/\.json$/, '')}»${S.cart ? ', anche dalla cartella' : ''}? Non si può annullare.`)) return; await cancella(r.p); v.querySelector('.hs-el').innerHTML = righe(); } });
     if (x !== 'apri') return; const r = await uno(scelto); if (!r) return; if (r.id === attuale()) return; let o; try { o = JSON.parse(r.dati); } catch (e) { return alert('Questo file è rovinato e non si può aprire.'); }
     await stacca(); segnaId(r.id); try { await C.apri(o); } catch (e) { console.warn(e); return alert('Non riesco ad aprire questo file.'); } if (C.ricarica) { tipo = ''; return location.reload(); } const f = foto(); if (f) { ultimaS = f.s; titV = f.t; titT = 0; } disegna(); avviso('Aperta: ' + (r.tit || C.uno));
   }
@@ -283,12 +368,12 @@
     await deposita(true); await rileggi(); let dbs = []; try { dbs = (await indexedDB.databases()).map(x => x.name); } catch (e) {}
     const app = Object.keys(APP), con = app.filter(a => S.file.some(r => r.app === a)), prima = app.filter(a => !con.includes(a) && !S.viste.includes(a) && (APP[a][1].startsWith('db:') ? dbs.includes(APP[a][1].slice(3)) : !!localStorage.getItem(APP[a][1]))), s = situazione();
     const rec = new Set(S.entrate); if (S.cart) try { if (await permesso(S.cart.dir)) for (const a of ARCHIVI) if (!con.includes(a)) try { if (await prendi(await S.cart.dir.getDirectoryHandle(a), a + ' - archivio.json')) rec.add(a); } catch (e) {} } catch (e) {}
-    const q = a => ARCHIVI.includes(a) ? 'archivio' : (n => n + (n === 1 ? ' file' : ' file'))(S.file.filter(r => r.app === a).length);
-    const r = await finestra(RADICE, `<p>${s[1]}</p><div class="hs-el">${con.map(a => `<div class="hs-r"><span class="hs-apri"><b>${esc(a)}</b><small>${q(a)}</small></span></div>`).join('') || '<p class="hs-p">Le cartelle delle app nascono da sole, appena salvi qualcosa.</p>'}</div>${rec.size ? `<p><b>Da recuperare:</b> ${esc([...rec].join(', '))}. Apri l’app e tocca «Recupera» o «Unisci».</p>` : ''}${prima.length ? `<p><b>Da aprire una volta:</b> ${esc(prima.join(', '))}. I dati che avevi già entrano in Home Suite la prima volta che apri l’app.</p>` : ''}<p class="hs-p">${S.cloud ? 'Hai segnato che Home Suite è nel tuo cloud.' : 'Seconda copia nel cloud: manca.'}</p>`,
-      [PICK ? ['scegli', S.cart ? 'Cambia posto' : 'Scegli dove', S.cart ? '' : 'p'] : ['copia', S.copia ? 'Aggiorna copia' : 'Salva Home Suite', 'p'], ...(PICK ? [['copia', 'Copia in un file']] : []), ['recupera', 'Recupera da una copia'], ['cloud', 'Seconda copia'], ['', 'Chiudi']]);
-    if (r) return AZ[r]();
+    const q = a => { const d = docDi(a).length, n = S.file.filter(r => r.app === a && !r.doc).length; return [n ? ARCHIVI.includes(a) ? 'archivio' : n + (n === 1 ? ' lavoro' : ' lavori') : '', d ? d + (d === 1 ? ' documento' : ' documenti') : ''].filter(Boolean).join(' · ') || 'vuota'; };
+    const r = await finestra(RADICE, `<p>${s[1]}</p><div class="hs-el">${app.map(a => `<div class="hs-r"><span class="hs-apri"><b>${esc(a)}</b><small>${q(a)}</small></span>${docDi(a).length ? `<button type="button" class="hs-x hs-i" data-doc="${esc(a)}" aria-label="Documenti di ${esc(a)}">Documenti</button>` : ''}</div>`).join('')}</div>${rec.size ? `<p><b>Da recuperare:</b> ${esc([...rec].join(', '))}. Apri l’app e tocca «Recupera» o «Unisci».</p>` : ''}${prima.length ? `<p><b>Da aprire una volta:</b> ${esc(prima.join(', '))}. I dati che avevi già entrano in Home Suite la prima volta che apri l’app.</p>` : ''}<p class="hs-p">${S.cloud ? 'Hai segnato che Home Suite è nel tuo cloud.' : 'Seconda copia nel cloud: manca.'}</p>`,
+      [PICK ? ['scegli', S.cart ? 'Cambia posto' : 'Scegli dove', S.cart ? '' : 'p'] : ['copia', S.copia ? 'Aggiorna copia' : 'Salva Home Suite', 'p'], ...(PICK ? [['copia', 'Copia in un file']] : []), ['recupera', 'Recupera da una copia'], ['cloud', 'Seconda copia'], ['', 'Chiudi']], (e, fine) => { const d = e.target.closest('[data-doc]'); if (d) fine('doc:' + d.dataset.doc); });
+    if (r.startsWith('doc:')) return documenti(r.slice(4)); if (r) return AZ[r]();
   }
-  const AZ = { scegli, copia: salvaTutto, recupera: () => recupera(), cloud, unisci, elenco, pannello, async riattiva() { if (await sincronizza(true)) avviso('Cartella aggiornata'); }, async nuova() { if (!foto()) return avviso('Questa è già vuota: comincia pure'); await stacca(); await C.nuova(); const f = foto(); ultimaS = f ? f.s : ''; disegna(); avviso('Pronta: quella di prima è in «' + C.elenco + '»'); } };
+  const AZ = { scegli: () => scegli(), copia: salvaTutto, recupera: () => recupera(), cloud, unisci, elenco, pannello, async riattiva() { if (await sincronizza(true)) avviso('Cartella aggiornata'); }, async nuova() { if (!foto()) return avviso('Questa è già vuota: comincia pure'); await stacca(); await C.nuova(); const f = foto(); ultimaS = f ? f.s : ''; disegna(); avviso('Pronta: quella di prima è in «' + C.elenco + '»'); } };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-hs]'); if (b && AZ[b.dataset.hs]) { e.preventDefault(); AZ[b.dataset.hs](); } });
   // mette al sicuro il lavoro aperto e fa cominciare il prossimo come lavoro nuovo: va chiamata PRIMA di svuotare
   function stacca() { const f = foto(); gen++; segnaId(''); ultimaS = ''; return f ? inFila(() => depositaScheda(f, true, true)) : Promise.resolve(); }
@@ -303,6 +388,7 @@
 .hs-fin{background:#fff;color:#1b1b1b;border-radius:16px;padding:20px;width:100%;max-width:520px;max-height:88vh;overflow:auto;text-align:left;font:400 16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.hs-fin h2{margin:0 0 10px;font-size:20px;color:#1b1b1b;text-align:left;text-transform:none;letter-spacing:0}.hs-fin p{margin:0 0 12px;color:inherit}.hs-fin .hs-p{color:#666;font-size:14px}
 .hs-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.hs-el{border-top:1px solid #e8e4dc;margin:0 0 12px}.hs-r{display:flex;align-items:center;gap:8px;border-bottom:1px solid #e8e4dc}.hs-r.on{background:#f6f3ed}
 .hs-apri{flex:1;min-width:0;text-align:left;background:none;border:0;padding:9px 6px;font:inherit;color:inherit}button.hs-apri{cursor:pointer}.hs-apri b,.hs-apri small{display:block;overflow-wrap:anywhere}.hs-apri small{color:#666;font-size:13px}.hs-x{border:0;background:none;color:#b3261e;font:500 14px/1 inherit;font-family:inherit;min-height:44px;padding:0 8px;cursor:pointer}
+.hs-x.hs-i{color:var(--hs)}
 .hs-avv{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:2147483200;background:#1f1f1f;color:#fff;padding:11px 18px;border-radius:12px;font:600 15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:86vw;text-align:center}.hs-avv[hidden]{display:none}
 .hs button:focus-visible,.hs-fin button:focus-visible{outline:3px solid var(--hs,${a});outline-offset:2px}@media print{[data-home-suite],.hs-velo,.hs-avv{display:none!important}}`; document.head.appendChild(s);
   }
@@ -319,7 +405,7 @@
   }
   window.HomeSuite = {
     archivio(c) { C = c; tipo = 'archivio'; return avvia(); }, schede(c) { C = c; tipo = 'schede'; return avvia(); }, home() { breve = true; return avvia(); }, ferma() { tipo = ''; },
-    cambiato() { programma(800); }, stacca, scegli, salvaTutto, recupera, cloud, unisci, pannello, riga, stato: () => S, ascolta: f => CHI.add(f), puoScegliere: PICK, tocco: TOCCO, sincronizza, deposita,
+    cambiato() { programma(800); }, stacca, pronta, salvaFile, salvaLavoro, consegna, creaPdf, scegli: () => scegli(), salvaTutto, recupera, cloud, unisci, pannello, riga, stato: () => S, ascolta: f => CHI.add(f), puoScegliere: PICK, tocco: TOCCO, sincronizza, deposita,
     // toglie i dati di un'app dal browser; i file già nella cartella restano
     async elimina(app) { await inFila(async () => { const l = (await tutti()).filter(r => r.app === app); await usa(1, (f, i) => { l.forEach(r => f.delete(r.p)); i.delete('entrata:' + app); }); await rileggi(); disegna(); }); },
     creaZip, leggiZip

@@ -819,6 +819,8 @@
 window.SuiteFile = (function () {
   let handle = null;
   async function save(obj, name, done) {
+    // va nella cartella dell'app, dentro Home Suite; solo se non si può, il file si consegna come prima
+    if (await HomeSuite.salvaLavoro() !== null) return;
     const data = JSON.stringify(obj, null, 2);
     done = done || function () {};
     if (handle) {
@@ -1018,7 +1020,7 @@ window.SuiteFile = (function () {
     <div class="actions">
         <div class="left">
             <button class="btn btn-primary" id="previewBtn">📄 Salva PDF</button>
-            <button class="btn btn-outline" id="saveFileBtn" title="Salva la partita come file sul dispositivo">💾 Salva file</button>
+            <button class="btn btn-outline" id="saveFileBtn" title="Salva la partita in Home Suite › Posizionamenti">💾 Salva file</button>
             <button class="btn btn-outline" id="openFileBtn" title="Apri una partita salvata sul dispositivo">📂 Apri file</button>
             <button class="btn btn-outline" id="newSchemeBtn">➕ Nuovo schema</button>
             <button class="btn btn-outline" id="clearBtn">🧹 Pulisci posizionamenti</button>
@@ -1280,7 +1282,7 @@ window.SuiteFile = (function () {
         'Scrivi il modulo con i numeri delle linee separati da trattini, ad esempio {e}. La somma deve fare {n} (portiere escluso).':
             'Write the formation as the number of players per line separated by dashes, for example {e}. They must add up to {n} (goalkeeper excluded).', '🌐 English': '🌐 English', '🌐 Italiano': '🌐 Italiano',
         '💾 Salva file': '💾 Save file', '📂 Apri file': '📂 Open file',
-        'Salva la partita come file sul dispositivo': 'Save the match as a file on this device',
+        'Salva la partita in Home Suite › Posizionamenti': 'Save the match as a file on this device',
         'Apri una partita salvata sul dispositivo': 'Open a match saved on this device',
         'File salvato': 'File saved', 'File scaricato': 'File downloaded',
         'File non valido: non è una partita salvata.': 'Invalid file: not a saved match.',
@@ -2342,9 +2344,10 @@ window.SuiteFile = (function () {
         const date = new Date().toISOString().slice(0, 10);
         return new File([rosterCsv()], `roster_${date}.csv`, { type: 'text/csv' });
     }
-    $('rosterExportBtn').addEventListener('click', () => {
+    $('rosterExportBtn').addEventListener('click', async () => {
         if (!roster.some(p => p.name.trim())) { alert(t('Il roster è vuoto.')); return; }
         const f = rosterFile();
+        if (await HomeSuite.salvaFile(f, f.name, { id: 'rosa' }) !== null) return;
         const url = URL.createObjectURL(f);
         const a = document.createElement('a');
         a.href = url;
@@ -4473,11 +4476,12 @@ window.SuiteFile = (function () {
     // I fogli vengono catturati a dimensione reale: la scala dell'anteprima
     // è applicata al contenitore, non al foglio, quindi html2pdf (che
     // clona solo il foglio) lo rende sempre a 1122×790 px = A4 orizzontale.
-    function savePdf(btn) {
+    async function savePdf(btn) {
         if (typeof html2pdf === 'undefined') {
             alert(t('Libreria PDF non caricata. Riapri la pagina e riprova.'));
             return Promise.resolve();
         }
+        const pronta = await HomeSuite.pronta(); if (pronta === false) return;   // va chiesto subito: dopo il browser non lo permette più
         buildSheet();
         btn.classList.add('loading');
         btn.disabled = true;
@@ -4503,7 +4507,10 @@ window.SuiteFile = (function () {
             worker = worker.get('pdf').then(pdf => { pdf.addPage('a4', 'landscape'); })
                 .from(sh).toContainer().toCanvas().toPdf();
         });
-        return worker.save()
+        return worker.get('pdf').then(async pdf => {
+                const blob = pdf.output('blob');
+                if (await HomeSuite.salvaFile(blob, opt.filename, { pronta }) === null) await HomeSuite.consegna(new File([blob], opt.filename, { type: 'application/pdf' }));
+            })
             .then(closePreview)
             .catch(err => { console.error('PDF error:', err); alert(t('Errore durante la generazione del PDF. Riprova.')); })
             .then(() => { btn.classList.remove('loading'); btn.disabled = false; });

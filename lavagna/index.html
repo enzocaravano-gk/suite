@@ -286,9 +286,10 @@
   <div class="head-top">
     <h1>Creatore Esercitazioni</h1>
     <div class="head-actions">
-      <button class="btn" id="btnSave" title="Salva la seduta come file sul dispositivo">💾 Salva</button>
+      <button class="btn" id="btnSave" title="Salva la seduta in Home Suite › Lavagna">💾 Salva</button>
       <button class="btn" id="btnLoad" title="Apri una seduta salvata dal dispositivo">📂 Carica</button>
-      <button class="btn primary" id="btnPrint">🖨 Stampa / PDF</button>
+      <button class="btn" id="btnPrint">🖨 Stampa</button>
+      <button class="btn primary" id="btnPdf" title="Salva il PDF in Home Suite › Lavagna">📄 Salva PDF</button>
     </div>
   </div>
   <div class="anag">
@@ -1034,6 +1035,7 @@ function suggestedName(){
   return (cat + (num?('_seduta'+num):'') + (dt?('_'+dt):'')).replace(/[^\w\-]+/g,'_').replace(/_+/g,'_') + '.json';
 }
 async function doSave(){
+  if(await HomeSuite.salvaLavoro()!==null)return;   // Home Suite › Lavagna; solo se non si può, il file si consegna come prima
   const data=JSON.stringify(collect(),null,2);
   const name=suggestedName();
   // salva comunque una copia locale (rete di sicurezza, es. se annulli la condivisione)
@@ -1109,6 +1111,24 @@ function syncNotesForPrint(){
 window.addEventListener('beforeprint',syncNotesForPrint);
 document.addEventListener('dblclick',e=>{if(e.target.closest('button,.float-el,.pal-item,.drawbar'))e.preventDefault();},{passive:false});
 document.getElementById('btnPrint').onclick=async()=>{syncNotesForPrint();await Promise.all([...kitPending]);window.print();};
+/* PDF nella cartella dell'app: stessa impaginazione della stampa, in una pagina a parte con gli stili di stampa accesi */
+document.getElementById('btnPdf').onclick=async()=>{
+  const b=document.getElementById('btnPdf'),pronta=await HomeSuite.pronta();if(pronta===false||b.disabled)return;
+  const o=b.textContent;b.disabled=true;b.textContent='⏳ PDF…';
+  try{
+    syncNotesForPrint();await Promise.all([...kitPending]);
+    const app=document.querySelector('.app').cloneNode(true),vivi=[...document.querySelectorAll('.app input,.app select,.app textarea')];
+    [...app.querySelectorAll('input,select,textarea')].forEach((e,i)=>{const v=vivi[i];if(e.tagName==='SELECT')[...e.options].forEach((x,k)=>x.toggleAttribute('selected',k===v.selectedIndex));else if(e.tagName==='TEXTAREA')e.textContent=v.value;else{if(v.type==='date'){e.type='text';e.setAttribute('value',v.value?v.value.split('-').reverse().join('/'):'');}else e.setAttribute('value',v.value);}
+      e.removeAttribute('placeholder');});
+    app.querySelectorAll('script,[data-home-suite],.palette,.drawbar,.add-row,.head-actions,.hamburger-wrap').forEach(e=>e.remove());
+    const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n').replace(/@media print/g,'@media all').replace(/@media screen/g,'@media not all');
+    const blob=await HomeSuite.creaPdf({testa:'<style>'+css+'</style>',corpo:app.outerHTML,
+      blocchi:d=>{d.documentElement.style.cssText=document.documentElement.style.cssText;return [d.querySelector('#clubLogo[src]')&&d.querySelector('.logo-row'),d.querySelector('header'),...d.querySelectorAll('.exercise')];},piede:document.getElementById('printSign').textContent});
+    const name=suggestedName().replace(/json$/,'pdf'),r=await HomeSuite.salvaFile(blob,name,{pronta});
+    if(r===null)await HomeSuite.consegna(new File([blob],name,{type:'application/pdf'}));
+  }catch(e){console.error(e);alert('Non riesco a creare il PDF. Usa «Stampa» e scegli «Salva come PDF».');}
+  finally{b.disabled=false;b.textContent=o;}
+};
 window.addEventListener('beforeunload',()=>{try{localStorage.setItem('esercitazione_auto',JSON.stringify(collect()));}catch(e){}});
 
 /* ---- Menu ☰: logo, firma allenatore, colore squadra ----

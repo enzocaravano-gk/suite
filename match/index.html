@@ -927,7 +927,7 @@
     "Posizionamento video…":"Positioning video…","Report":"Report","Report Match":"Match Report",
     "Report Sessione":"Session Report","— Report Sessione":"— Session Report","Reset":"Reset",
     "SELEZIONA PARTITA DA ANALIZZARE":"SELECT MATCH TO ANALYZE","Salva":"Save",
-    "Salva Clip Video":"Save Video Clip","Salva PDF":"Save PDF","Salva Sessione":"Save Session",
+    "Salva Clip Video":"Save Video Clip","Salva PDF":"Save PDF","Preparo il PDF…":"Preparing the PDF…","Salva Sessione":"Save Session",
     "Seleziona Squadra":"Select Team","Sessione Match":"Match Session","Sessioni Salvate":"Saved Sessions",
     "Sostituire?":"Replace?","Squadra Casa":"Home Team","Squadra Ospite":"Away Team",
     "Storico Partite":"Match History","TIPO EVENTO":"EVENT TYPE","TOTALE EVENTI":"TOTAL EVENTS",
@@ -1008,6 +1008,8 @@ window.SuiteFile = (function () {
   async function save(obj, name, done) {
     const data = JSON.stringify(obj, null, 2);
     done = done || function () {};
+    if (await HomeSuite.salvaFile(new Blob([data], { type: 'application/json' }), name, { id: obj.nome || '' }) !== null) return;   // Home Suite › Match
+    if (!HomeSuite.puoScegliere) { await HomeSuite.salvaTutto(); return; }   // iPad e Safari: tutta la cartella, non un file sparso
     if (handle) {
       try { const w = await handle.createWritable(); await w.write(data); await w.close(); done('File salvato'); return; }
       catch (e) { handle = null; }
@@ -1068,15 +1070,16 @@ window.SuiteFile = (function () {
     if (f.app !== app) { alert(labels.wrongApp); return null; }
     return f;
   }
-  async function saveBlob(blob, name) {
+  async function saveBlob(blob, name, pronta, id) {
+    const hs = await HomeSuite.salvaFile(blob, name, { id: id || '', pronta }); if (hs !== null) return hs;
     try {
       const file = new File([blob], name, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return true; }
+    } catch (e) { if (e && e.name === 'AbortError') return false; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    setTimeout(() => URL.revokeObjectURL(url), 15000); return true;
   }
   return { save, saveBlob, open, fileName, parse };
 })();
@@ -2469,7 +2472,19 @@ function analisiAvviso(msg) {
         document.getElementById('analisiReportContent').innerHTML = reportVisuale(false);
         document.getElementById('analisiReportModal').classList.add('active');
     }
-    function analisiSalvaPDF(){ if (analisiTotaleEventi() === 0) { alert(MT('Nessun evento registrato.')); return; } const _acc=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#8B0000').trim(); const contenuto=reportVisuale(true); const _club=(window.suiteClub?window.suiteClub():{logo:'',coach:''}); const _esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); const w=window.open('','_blank','width=900,height=700'); if(!w){ alert(MT('Il browser ha bloccato la finestra del PDF: consenti i popup per questo sito e riprova.')); return; } w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${MT('Report Match')}</title><link rel="stylesheet" href="${new URL('../vendor/fontawesome-6.4.0/css/all.min.css', location.href).href}"><style>body{font-family:'Segoe UI',Arial,sans-serif;background:#fff;color:#111;padding:32px 40px;} h1.report-title{font-size:1.5rem;font-weight:900;color:${_acc};} .report-sub{font-size:0.75rem;color:#888;border-bottom:2px solid #eee;padding-bottom:12px;margin-bottom:24px;} .match-line{text-align:center;font-size:1.1rem;font-weight:700;margin-bottom:20px;} .match-line span{color:${_acc};} .analisi-report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;} .analisi-stat-card{background:#f5f5f5;border:1px solid #ddd;border-radius:10px;padding:16px 18px;display:flex;align-items:center;gap:12px;} .analisi-stat-val{font-size:1.7rem;font-weight:900;} .analisi-stat-lbl{font-size:0.68rem;color:#666;} .evento-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;} .evento-bar-label{width:130px;font-size:0.82rem;} .evento-bar-track{flex:1;height:8px;background:#ddd;border-radius:4px;overflow:hidden;} .evento-bar-fill{height:100%;border-radius:4px;} .evento-bar-count{width:28px;text-align:right;font-weight:700;} .campo-field{position:relative;background:#1a4a2e;aspect-ratio:105/68;width:100%;overflow:hidden;border-radius:6px;background-image:linear-gradient(rgba(255,255,255,0.45) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.45) 2px, transparent 2px), linear-gradient(90deg, transparent calc(50% - 1px), rgba(255,255,255,0.45) calc(50% - 1px), rgba(255,255,255,0.45) calc(50% + 1px), transparent calc(50% + 1px)); -webkit-print-color-adjust: exact; print-color-adjust: exact;} .campo-center-circle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:18%;aspect-ratio:1;border:2px solid rgba(255,255,255,0.45);border-radius:50%;} .campo-area{position:absolute;top:50%;transform:translateY(-50%);border:2px solid rgba(255,255,255,0.45);} .campo-area.sx{left:0;width:16%;height:57%;border-left:none;} .campo-area.dx{right:0;width:16%;height:57%;border-right:none;} .campo-porta{position:absolute;top:50%;transform:translateY(-50%);border:2px solid rgba(255,255,255,0.45);} .campo-porta.sx{left:0;width:5%;height:30%;border-left:none;} .campo-porta.dx{right:0;width:5%;height:30%;border-right:none;} .campo-zones{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);} .campo-zone{border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;} .campo-zone-label{font-size:0.55rem;font-weight:700;color:rgba(255,255,255,0.7);text-align:center;} .campo-labels{display:flex;justify-content:space-between;font-size:0.65rem;font-weight:700;letter-spacing:2px;color:#888;padding:5px 0 0 0;} .footer{margin-top:28px;text-align:center;font-size:0.7rem;color:#bbb;border-top:1px solid #eee;padding-top:12px;} @media print{body{padding:20px 28px;}}</style></head><body>${_club.logo?`<img src="${_club.logo}" alt="" style="max-height:56px;max-width:120px;object-fit:contain;float:right;">`:''}<h1 class="report-title">Match <span style="font-weight:400;font-size:1rem;color:#888;">${MT('— Report Sessione')}</span></h1><div class="report-sub">${MT('Generato il')} ${new Date().toLocaleString(MT_LANG==='en'?'en-GB':'it-IT')}</div>${contenuto}${_club.coach?`<div style="text-align:right;margin-top:22px;font-size:.9rem;font-weight:600;">${MT('Allenatore')}: ${_esc(_club.coach)}</div>`:''}<div class="footer">Match</div></body></html>`); w.document.close(); let _st=false; const _go=()=>{ if(_st) return; _st=true; w.focus(); w.print(); }; w.onload=_go; setTimeout(_go,1200); }
+    async function analisiSalvaPDF(){ if (analisiTotaleEventi() === 0) { alert(MT('Nessun evento registrato.')); return; } const _acc=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#8B0000').trim(); const contenuto=reportVisuale(true); const _club=(window.suiteClub?window.suiteClub():{logo:'',coach:''}); const _esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${MT('Report Match')}</title><link rel="stylesheet" href="${new URL('../vendor/fontawesome-6.4.0/css/all.min.css', location.href).href}"><style>body{font-family:'Segoe UI',Arial,sans-serif;background:#fff;color:#111;padding:32px 40px;} h1.report-title{font-size:1.5rem;font-weight:900;color:${_acc};} .report-sub{font-size:0.75rem;color:#888;border-bottom:2px solid #eee;padding-bottom:12px;margin-bottom:24px;} .match-line{text-align:center;font-size:1.1rem;font-weight:700;margin-bottom:20px;} .match-line span{color:${_acc};} .analisi-report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;} .analisi-stat-card{background:#f5f5f5;border:1px solid #ddd;border-radius:10px;padding:16px 18px;display:flex;align-items:center;gap:12px;} .analisi-stat-val{font-size:1.7rem;font-weight:900;} .analisi-stat-lbl{font-size:0.68rem;color:#666;} .evento-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;} .evento-bar-label{width:130px;font-size:0.82rem;} .evento-bar-track{flex:1;height:8px;background:#ddd;border-radius:4px;overflow:hidden;} .evento-bar-fill{height:100%;border-radius:4px;} .evento-bar-count{width:28px;text-align:right;font-weight:700;} .campo-field{position:relative;background:#1a4a2e;aspect-ratio:105/68;width:100%;overflow:hidden;border-radius:6px;background-image:linear-gradient(rgba(255,255,255,0.45) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.45) 2px, transparent 2px), linear-gradient(90deg, transparent calc(50% - 1px), rgba(255,255,255,0.45) calc(50% - 1px), rgba(255,255,255,0.45) calc(50% + 1px), transparent calc(50% + 1px)); -webkit-print-color-adjust: exact; print-color-adjust: exact;} .campo-center-circle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:18%;aspect-ratio:1;border:2px solid rgba(255,255,255,0.45);border-radius:50%;} .campo-area{position:absolute;top:50%;transform:translateY(-50%);border:2px solid rgba(255,255,255,0.45);} .campo-area.sx{left:0;width:16%;height:57%;border-left:none;} .campo-area.dx{right:0;width:16%;height:57%;border-right:none;} .campo-porta{position:absolute;top:50%;transform:translateY(-50%);border:2px solid rgba(255,255,255,0.45);} .campo-porta.sx{left:0;width:5%;height:30%;border-left:none;} .campo-porta.dx{right:0;width:5%;height:30%;border-right:none;} .campo-zones{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);} .campo-zone{border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;} .campo-zone-label{font-size:0.55rem;font-weight:700;color:rgba(255,255,255,0.7);text-align:center;} .campo-labels{display:flex;justify-content:space-between;font-size:0.65rem;font-weight:700;letter-spacing:2px;color:#888;padding:5px 0 0 0;} .footer{margin-top:28px;text-align:center;font-size:0.7rem;color:#bbb;border-top:1px solid #eee;padding-top:12px;} @media print{body{padding:20px 28px;}}</style></head><body><div>${_club.logo?`<img src="${_club.logo}" alt="" style="max-height:56px;max-width:120px;object-fit:contain;float:right;">`:''}<h1 class="report-title">Match <span style="font-weight:400;font-size:1rem;color:#888;">${MT('— Report Sessione')}</span></h1><div class="report-sub">${MT('Generato il')} ${new Date().toLocaleString(MT_LANG==='en'?'en-GB':'it-IT')}</div></div>${contenuto}${_club.coach?`<div style="text-align:right;margin-top:22px;font-size:.9rem;font-weight:600;">${MT('Allenatore')}: ${_esc(_club.coach)}</div>`:''}<div class="footer">Match</div></body></html>`;
+        const pronta = await HomeSuite.pronta(); if (pronta === false) return;   // va chiesto subito, dentro il tocco
+        try {   // PDF vero, nella cartella Home Suite › Match
+            analisiAvviso(MT('Preparo il PDF…'));
+            const d = new DOMParser().parseFromString(html, 'text/html');
+            const blob = await HomeSuite.creaPdf({ testa: d.head.innerHTML + '<style>[style*="max-height:240px"]{max-height:none!important;overflow:visible!important}</style>', corpo: d.body.innerHTML, blocchi: x => [...x.body.children] });
+            await SuiteFile.saveBlob(blob, SuiteFile.fileName('match_report', [matchInfo.home, matchInfo.away].filter(Boolean).join('_vs_'), matchInfo.date).replace('.json', '.pdf'), pronta, analisiSessioneName);
+            return;
+        } catch (e) { console.error(e); }
+        // se qualcosa va storto resta la stampa del browser
+        const w=window.open('','_blank','width=900,height=700'); if(!w){ alert(MT('Il browser ha bloccato la finestra del PDF: consenti i popup per questo sito e riprova.')); return; } w.document.write(html); w.document.close(); let _st=false; const _go=()=>{ if(_st) return; _st=true; w.focus(); w.print(); }; w.onload=_go; setTimeout(_go,1200);
+    }
 
     // ========== REVIEW MODE (con supporto a video senza sessione) ==========
     let reviewSessione = null;
@@ -3079,6 +3094,7 @@ function analisiAvviso(msg) {
         const mimeType = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4;codecs=avc1','video/mp4'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
         if (!mimeType) { alert(MT('Su questo dispositivo non è possibile esportare le clip.')); return; }
         const clipExt = mimeType.startsWith('video/mp4') ? '.mp4' : '.webm';
+        const pronta = await HomeSuite.pronta(); if (pronta === false || clipIsRecording) return;
         clipIsRecording = true;
         document.getElementById('clipSalvaBtn').disabled = true; document.getElementById('clipSalvaBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registrazione…';
         document.getElementById('clipModalCloseBtn').disabled = true; document.getElementById('clipProgressWrap').style.display = 'block'; document.getElementById('clipProgressFill').style.width = '0%';
@@ -3111,9 +3127,9 @@ function analisiAvviso(msg) {
             document.getElementById('clipProgressLabel').textContent = 'Finalizzazione…'; document.getElementById('clipProgressFill').style.width = '90%';
             recorder.stop(); await new Promise(r => { recorder.onstop = r; });
             const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
-            await SuiteFile.saveBlob(blob, nome + clipExt);
-            document.getElementById('clipProgressFill').style.width = '100%'; document.getElementById('clipProgressLabel').textContent = '✓ Clip salvata!';
-            document.getElementById('clipSalvaBtn').innerHTML = '<i class="fas fa-check"></i> Salvata!'; document.getElementById('clipModalCloseBtn').disabled = false;
+            const salvata = await SuiteFile.saveBlob(blob, nome + clipExt, pronta);
+            document.getElementById('clipProgressFill').style.width = '100%'; document.getElementById('clipProgressLabel').textContent = salvata ? '✓ Clip salvata!' : 'Clip non salvata';
+            document.getElementById('clipSalvaBtn').innerHTML = salvata ? '<i class="fas fa-check"></i> Salvata!' : 'Salva'; document.getElementById('clipModalCloseBtn').disabled = false;
             setTimeout(clipModalChiudi, 1200);
         }
     }

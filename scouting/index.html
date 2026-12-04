@@ -398,6 +398,7 @@
   }
   // true solo se il file è stato davvero consegnato (salvato, condiviso o scaricato)
   async function salvaBlob(blob, file, mime, desc) {
+    const hs = await HS.salvaFile(blob, file); if (hs !== null) return hs && 'hs';   // Home Suite › Scouting: l'avviso lo dà lei
     if (window.showSaveFilePicker) {
       try { const h = await window.showSaveFilePicker({ suggestedName: file, types: [{ description: desc, accept: { [mime]: ['.' + file.split('.').pop()] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close(); return true; }
       catch (e) { if (e && e.name === 'AbortError') return false; }
@@ -948,7 +949,7 @@
       }
       const blob = doc.output('blob'), file = base.replace(/[^\p{L}\p{N}]+/gu, '_') + '_' + oggi() + '.pdf';
       const a = document.createElement('div'); a.className = 'ante'; a.innerHTML = `<div class="bar"><b>Anteprima PDF · ${img.length} ${img.length === 1 ? 'pagina' : 'pagine'}</b><span class="sp"></span><button class="btn" data-x="no">Chiudi</button><button class="btn primary" data-x="si">Salva PDF</button></div><div class="fogli">${img.map((u, i) => `<img src="${u}" alt="Pagina ${i + 1}">`).join('')}</div>`;
-      a.addEventListener('click', async e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'no') return chiudiAnte(); if (await salvaBlob(blob, file, 'application/pdf', 'PDF')) { chiudiAnte(); toast('PDF salvato'); } });
+      a.addEventListener('click', async e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'no') return chiudiAnte(); const ok = await salvaBlob(blob, file, 'application/pdf', 'PDF'); if (ok) { chiudiAnte(); if (ok !== 'hs') toast('PDF salvato'); } });
       $('toast').hidden = true; document.body.appendChild(a); document.body.style.overflow = 'hidden';
     } catch (e) { console.error(e); alert('Non sono riuscito a preparare il PDF: ' + ((e && e.message) || e)); }
     finally { host.innerHTML = ''; facendo = false; }
