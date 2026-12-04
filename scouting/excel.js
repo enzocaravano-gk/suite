@@ -1,5 +1,5 @@
-/* Crea un file Excel (.xlsx) senza librerie e senza internet.
-   creaXlsx([{ nome, col: [[titolo, larghezza, tipo]], righe: [[...]] }], colore) → Blob
+/* Crea file Excel (.xlsx) e cartelle compresse (.zip) senza librerie e senza internet.
+   creaXlsx([{ nome, col: [[titolo, larghezza, tipo]], righe: [[...]] }], colore) → byte del file
    tipo: '' testo · 'n' numero · 'd' data (aaaa-mm-gg) · 'w' testo lungo che va a capo */
 window.creaXlsx = function (fogli, colore) {
   'use strict';
@@ -28,15 +28,38 @@ window.creaXlsx = function (fogli, colore) {
     ['xl/workbook.xml', T + '<workbook xmlns="' + S + '" xmlns:r="' + R + '"><sheets>' + fogli.map(function (f, i) { return '<sheet name="' + x(f.nome.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', T + '<Relationships xmlns="' + P + 'relationships">' + fogli.map(function (_, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + R + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (fogli.length + 1) + '" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml', stili]].concat(fogli.map(function (f, i) { return ['xl/worksheets/sheet' + (i + 1) + '.xml', foglio(f)]; }));
-  // zip senza compressione
+  return creaZip(file);
+};
+/* creaZip([['cartella/nome', testo o byte], …]) → byte del file zip, senza compressione */
+window.creaZip = function (file) {
+  'use strict';
   var tab = [], n, k, c; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tab[n] = c >>> 0; }
   var crc = function (b) { var v = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) v = tab[(v ^ b[i]) & 255] ^ (v >>> 8); return (v ^ 0xFFFFFFFF) >>> 0; };
   var d = new Date(), ora = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, gio = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate();
   var testa = function (l) { var b = new DataView(new ArrayBuffer(l.reduce(function (a, v) { return a + v[0]; }, 0))), p = 0; l.forEach(function (v) { if (v[0] === 2) b.setUint16(p, v[1], true); else b.setUint32(p, v[1], true); p += v[0]; }); return new Uint8Array(b.buffer); };
   var pezzi = [], indice = [], pos = 0, dim = 0, enc = new TextEncoder();
   file.forEach(function (f) {
-    var nm = enc.encode(f[0]), b = enc.encode(f[1]), com = [[2, 20], [2, 0x800], [2, 0], [2, ora], [2, gio], [4, crc(b)], [4, b.length], [4, b.length], [2, nm.length], [2, 0]], h = testa([[4, 0x04034b50]].concat(com));
+    var nm = enc.encode(f[0]), b = typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], com = [[2, 20], [2, 0x800], [2, 0], [2, ora], [2, gio], [4, crc(b)], [4, b.length], [4, b.length], [2, nm.length], [2, 0]], h = testa([[4, 0x04034b50]].concat(com));
     pezzi.push(h, nm, b); var q = testa([[4, 0x02014b50], [2, 20]].concat(com, [[2, 0], [2, 0], [2, 0], [4, 0], [4, pos]])); indice.push(q, nm); dim += q.length + nm.length; pos += h.length + nm.length + b.length;
   });
-  return new Blob(pezzi.concat(indice, [testa([[4, 0x06054b50], [2, 0], [2, 0], [2, file.length], [2, file.length], [4, dim], [4, pos], [2, 0]])]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  var tutti = pezzi.concat(indice, [testa([[4, 0x06054b50], [2, 0], [2, 0], [2, file.length], [2, file.length], [4, dim], [4, pos], [2, 0]])]), out = new Uint8Array(tutti.reduce(function (a, b) { return a + b.length; }, 0)), q = 0;
+  tutti.forEach(function (b) { out.set(b, q); q += b.length; });
+  return out;
+};
+/* dallaZip(file, /nome$/) → testo del primo file che corrisponde, oppure null */
+window.dallaZip = async function (file, cerca) {
+  'use strict';
+  var b = new Uint8Array(await file.arrayBuffer()), v = new DataView(b.buffer), i = b.length - 22, n, p, k;
+  while (i >= 0 && v.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) return null;
+  n = v.getUint16(i + 10, true); p = v.getUint32(i + 16, true);
+  for (k = 0; k < n; k++) {
+    var met = v.getUint16(p + 10, true), dim = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), nome = new TextDecoder().decode(b.subarray(p + 46, p + 46 + ln)), off = v.getUint32(p + 42, true);
+    if (cerca.test(nome) && !/__MACOSX/.test(nome)) {
+      var da = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), d = new Blob([b.subarray(da, da + dim)]);
+      return met === 0 ? d.text() : new Response(d.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return null;
 };
