@@ -949,7 +949,7 @@
     "generato il":"generated on","Generato il":"Generated on","STORICO":"HISTORY","VIDEO":"VIDEO","Menu":"Menu",
     "SESSIONE":"SESSION","DATI":"DATA","INTERVALLO":"HALF-TIME","1° TEMPO":"1ST HALF","2° TEMPO":"2ND HALF",
     "Nessun evento registrato per questo video":"No event recorded for this video",
-    "Fermo tattico":"Tactical freeze","Squadre, forma e distanze sul fotogramma fermo":"Teams, shape and distances on the paused frame","Attiva audio":"Unmute","Disattiva audio":"Mute"
+    "Analisi tattica":"Tactical analysis","Squadre, forma e distanze sul fotogramma fermo":"Teams, shape and distances on the paused frame","Attiva audio":"Unmute","Disattiva audio":"Mute"
   };
   function MT(s){
     if (MT_LANG !== 'en' || s == null) return s;
@@ -1626,7 +1626,7 @@ function analisiAvviso(msg) {
                                 <button class="posture-card-btn" id="reviewZoomBtn" onclick="reviewToggleZoom()" title="Lente ingrandimento"><i class="fas fa-search-plus"></i></button>
                                 <button class="posture-card-btn" id="reviewLaserBtn" onclick="reviewToggleLaser()" title="Puntatore laser"><i class="fas fa-dot-circle"></i></button>
                                 <button class="posture-card-btn" id="reviewTextBtn" onclick="reviewToggleText()" title="Testo sul video"><i class="fas fa-font"></i></button>
-                                <button class="posture-card-btn" id="reviewFermoBtn" onclick="FermoTattico.apri()" title="Squadre, forma e distanze sul fotogramma fermo"><i class="fas fa-chess-board"></i> Fermo tattico</button>
+                                <button class="posture-card-btn" id="reviewFermoBtn" onclick="FermoTattico.apri()" title="Squadre, forma e distanze sul fotogramma fermo" aria-pressed="false"><i class="fas fa-chess-board"></i> Analisi tattica</button>
                                 <button class="posture-card-btn" onclick="reviewAvviaClipManuale()" title="Taglia clip dal momento attuale" style="border-color:var(--purple);color:var(--purple);"><i class="fas fa-cut"></i> Clip</button>
                             </div>
                         </div>

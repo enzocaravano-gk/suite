@@ -255,6 +255,9 @@
 
   // ───────── PAROLE ─────────
   const EN = {
+    'Analisi tattica': 'Tactical analysis', 'Analisi salvate': 'Saved analyses', 'Nuova analisi': 'New analysis', 'Elimina analisi': 'Delete analysis', 'Eliminare questa analisi?': 'Delete this analysis?', 'Usa i metri di un\'altra analisi': 'Use the metres of another analysis',
+    'Metri ripresi dal momento': 'Metres taken from the moment', 'Se le righe gialle non combaciano con il campo, tocca «Rifai i metri».': 'If the yellow lines do not match the pitch, tap “Redo metres”.', 'Righe del campo': 'Pitch lines',
+    'Ora tocca il secondo punto.': 'Now tap the second point.', 'Tocca due o più giocatori o punti del campo, uno dopo l\'altro.': 'Tap two or more players or points on the pitch, one after the other.', 'Tocca un altro punto per continuare, o uno già scelto per toglierlo.': 'Tap another point to continue, or a chosen one to remove it.',
     'Tocca il portiere:': 'Tap the goalkeeper:', 'Se è già in una squadra, resta in quella.': 'If they are already in a team, they stay in it.', 'Portiere segnato:': 'Goalkeeper marked:', 'Se è dell\'altra, cambiala sotto il video.': 'If they play for the other team, change it below the video.', 'Non è il portiere': 'Not the goalkeeper', 'Difesa': 'Defence', 'Mostra': 'Show', 'Tutte e due': 'Both teams', 'Solo': 'Only', 'Qui c\'è un giocatore nascosto: scegli Tutte e due per vederlo.': 'There is a hidden player here: choose Both teams to see them.', 'Trova giocatori': 'Find players', 'Non ne trovo altri: segna chi manca toccando i piedi.': 'No others found: tap the feet of anyone missing.', 'Cerco i giocatori…': 'Looking for players…', 'Trovati:': 'Found:', 'Controlla: tocca per aggiungere chi manca, o un segno grigio per metterlo nella squadra scelta.': 'Check them: tap to add anyone missing, or a grey mark to put it in the chosen team.', 'Non ne trovo: segnali toccando i piedi.': 'None found: mark them by tapping their feet.', 'Non riesco a caricare il riconoscimento: controlla la connessione.': 'The recognition could not load: check your connection.',
     'Aggiungi i metri': 'Add metres', 'Rifai i metri': 'Redo metres', 'facoltativo: distanze e misure in metri': 'optional: distances and measures in metres', 'Quale area si vede bene?': 'Which penalty area is clearly visible?', 'Area a sinistra': 'Left penalty area', 'Area a destra': 'Right penalty area', 'Altri punti': 'Other points', 'Annulla ultimo': 'Undo last', 'Indietro': 'Back', 'Fatto': 'Done', 'Grandezza segni': 'Marker size',
     'Tocca i piedi dei giocatori. Con tre o più compare la forma della squadra.': 'Tap the players\' feet. With three or more the team shape appears.', 'Tocca due o più giocatori, uno dopo l\'altro: vale anche la palla.': 'Tap two or more players, one after the other: the ball counts too.', 'Ora tocca il secondo giocatore.': 'Now tap the second player.', 'Tocca un altro per continuare, o uno già scelto per toglierlo.': 'Tap another to continue, or a chosen one to remove it.', 'Nuova misura': 'New measurement', 'Per le distanze servono i metri: bastano 4 tocchi.': 'Distances need metres: 4 taps are enough.', 'Campo agganciato alle righe.': 'Pitch locked onto the lines.', 'Non trovo bene le righe: controlla che quelle gialle combacino, se no trascina gli spigoli.': 'I cannot find the lines well: check that the yellow ones match, otherwise drag the corners.',
@@ -283,7 +286,7 @@
   const orario = t => { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); };
 
   // ───────── STATO ─────────
-  let S = null, el = null, foto = null, K = null, passo = 1, scelto = null, sel = null, chi = 'A', misura = [], fatti = [], mostra = { sq: '', forma: true, zone: false, numeri: true }, presa = null, lente = null, msg = '', vista = null, mira = false, guida = null, prec = null, dopo = false, sqK = 'A';
+  let S = null, el = null, foto = null, K = null, passo = 1, scelto = null, sel = null, chi = 'A', misura = [], fatti = [], mostra = { sq: '', righe: false, forma: true, zone: false, numeri: true }, presa = null, lente = null, msg = '', vista = null, mira = false, guida = null, prec = null, dopo = false, sqK = 'A';
   let predef = { r: 6, L: 105, W: 68, cA: '#e53935', cB: '#1e88e5' };
   try { predef = { ...predef, ...JSON.parse(localStorage.getItem('matchFermoDefault') || '{}') }; } catch (_) {}
   const video = () => document.getElementById('reviewVideo');
@@ -292,7 +295,7 @@
   const scrivi = l => { try { const k = chiave(); if (k) localStorage.setItem(k, JSON.stringify(l)); } catch (_) {} };
   const nuovo = t => ({ id: Date.now().toString(36), t, L: predef.L, W: predef.W, cA: predef.cA, cB: predef.cB, punti: [], gioc: [], palla: null });
   function salva() {
-    if (S.gioc.length || S.punti.length > 3) { const l = leggi().filter(x => x.id !== S.id); l.push(S); l.sort((a, b) => a.t - b.t); scrivi(l); }
+    if (S.gioc.length || S.segni && S.segni.length || S.punti.length > 3) { const l = leggi().filter(x => x.id !== S.id); l.push(S); l.sort((a, b) => a.t - b.t); scrivi(l); clearTimeout(salva.k); salva.k = setTimeout(elenco, 300); }
     predef.cA = S.cA; predef.cB = S.cB;
     try { localStorage.setItem('matchFermoDefault', JSON.stringify({ r: predef.r, L: S.L, W: S.W, cA: S.cA, cB: S.cB })); } catch (_) {}
   }
@@ -312,8 +315,9 @@
   }
   const vede = t => !mostra.sq || mostra.sq === t;   // «solo la mia»: l'altra squadra e i segni grigi spariscono
   const visibili = () => S.gioc.filter(g => vede(g.t)).concat(S.palla ? [S.palla] : []);
+  const daId = i => i === 'palla' ? S.palla : S.gioc.find(g => g.id === i) || S.segni.find(g => g.id === i);
   function tratti() {   // distanze in fila: primo–secondo, secondo–terzo…
-    if (!K.H) return []; const l = misura.map(i => i === 'palla' ? S.palla && pos(S.palla) : (g => g && pos(g))(S.gioc.find(g => g.id === i))).filter(Boolean);
+    if (!K.H) return []; const l = misura.map(i => (g => g && pos(g))(daId(i))).filter(Boolean);
     return l.slice(1).map((b, i) => ({ a: l[i], b, d: Math.hypot(b.x - l[i].x, b.y - l[i].y) }));
   }
   const nome = t => { let m = {}; try { m = matchInfo; } catch (_) {} return (t === 'A' ? m.home : m.away) || T(t === 'A' ? 'Squadra A' : 'Squadra B'); };
@@ -366,6 +370,7 @@
       if (K.H) { x.strokeStyle = 'rgba(0,0,0,.5)'; linee(S.L, S.W).forEach(l => { traccia(x, l, P); x.lineWidth = 4 * u; x.strokeStyle = 'rgba(0,0,0,.45)'; x.stroke(); x.lineWidth = 2 * u; x.strokeStyle = '#ffe14d'; x.stroke(); }); }
       S.punti.forEach(p => { const q = qui(p), a = p.id === scelto, c = 9 * u; [['rgba(0,0,0,.6)', 3.5], [a ? '#ffe14d' : '#fff', 1.5]].forEach(([k, l]) => { x.strokeStyle = k; x.lineWidth = l * u; x.beginPath(); x.moveTo(q.x - c, q.y); x.lineTo(q.x - 3 * u, q.y); x.moveTo(q.x + 3 * u, q.y); x.lineTo(q.x + c, q.y); x.moveTo(q.x, q.y - c); x.lineTo(q.x, q.y - 3 * u); x.moveTo(q.x, q.y + 3 * u); x.lineTo(q.x, q.y + c); x.stroke(); }); });
     } else {
+      if (K.H && mostra.righe) linee(S.L, S.W).forEach(l => { traccia(x, l, P); x.lineWidth = 1.6 * u; x.strokeStyle = 'rgba(255,225,77,.8)'; x.stroke(); });
       if (D) figure(x, P, D, u, et);
       else if (mostra.forma) ['A', 'B'].filter(vede).forEach(t => {   // senza metri: la forma si vede lo stesso, in prospettiva
         const f = involucro(S.gioc.filter(g => g.t === t && !g.portiere).map(qui)); if (f.length < 3) return; const col = t === 'A' ? S.cA : S.cB;
@@ -373,6 +378,7 @@
       });
       S.gioc.forEach(g => vede(g.t) && (g.t !== 'X' || u === 1) && pedina(x, qui(g), g, u, predef.r * u, g.id === sel || misura.includes(g.id)));
       if (S.palla) palla(x, qui(S.palla), u);
+      S.segni.forEach(q => { const c = qui(q), k = 6 * u; x.lineCap = 'round'; [['rgba(0,0,0,.65)', 4], ['#ffe14d', 2]].forEach(([s, w]) => { x.strokeStyle = s; x.lineWidth = w * u; x.beginPath(); x.moveTo(c.x - k, c.y - k); x.lineTo(c.x + k, c.y + k); x.moveTo(c.x + k, c.y - k); x.lineTo(c.x - k, c.y + k); x.stroke(); }); x.lineCap = 'butt'; });
     }
     et.forEach(e => scritta(x, e[0], e[1] - 14 * u, e[2], u)); x.restore();
   }
@@ -394,8 +400,8 @@
     const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h };
   }
   function ridisegna() {
-    if (!S) return; const D = passo > 1 && K.H ? dati() : null, solo = el.querySelector('.ft-corpo').classList.contains('solo');
-    const im = el.querySelector('#ftImg'), ca = el.querySelector('#ftCampo'), v = vista || { x: 0, y: 0, z: 1 }, a = tela(im, foto.width / foto.height), b = solo ? null : tela(ca, (S.L + 8) / (S.W + 8));
+    if (!S) return; const D = passo > 1 && K.H ? dati() : null, solo = passo > 1 || !!guida || !!S.lato;
+    const im = document.getElementById('ftImg'), ca = el.querySelector('#ftCampo'), v = vista || { x: 0, y: 0, z: 1 }, a = tela(im, foto.width / foto.height), b = solo ? null : tela(ca, (S.L + 8) / (S.W + 8));
     disImmagine(a.x, { x: -v.x * v.z * a.w, y: -v.y * v.z * a.h, w: a.w * v.z, h: a.h * v.z }, 1, D); if (b) disCampo(b.x, { x: 0, y: 0, w: b.w, h: b.h }, 1);
     if (lente) {   // ingrandimento del punto sotto il dito
       const r = 62, z = 3, lx = (lente.x - v.x) * v.z < .5 ? a.w - r - 10 : r + 10, ly = r + 10, x = a.x, s = foto.width / a.w / v.z, q = 2 * r / z * s;
@@ -453,43 +459,44 @@
 
   // ───────── FINESTRA ─────────
   const CSS = `
-#fermoTattico{position:fixed;inset:0;z-index:2147482000;background:#f4f4f4;color:#1a1a1a;display:none;flex-direction:column;font-family:'Segoe UI',Roboto,system-ui,-apple-system,sans-serif}
-#fermoTattico.on{display:flex}
-.ft-aperto #suite-home,.ft-aperto #suite-guida{display:none!important}
-#fermoTattico .ft-testa{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid #e0e0e0}
-#fermoTattico .ft-testa b{font-size:1.05rem;color:var(--accent,#8B0000)}
-#fermoTattico .ft-corpo.solo{grid-template-columns:minmax(0,1fr);justify-items:center}
-#fermoTattico .ft-corpo.solo>div{width:100%}
-#fermoTattico .ft-corpo.solo #ftImg{max-width:calc((100vh - 235px)*var(--ft-r,1.78));margin:0 auto}
-#fermoTattico .ft-corpo.solo #ftCampo{display:none}
-#fermoTattico .ft-barra label{display:inline-flex;align-items:center;gap:8px}
-#fermoTattico #ftSopra{margin:0 0 10px}
-#fermoTattico input[type=range]{width:110px;accent-color:var(--accent,#8B0000);min-height:40px}
-#fermoTattico button,#fermoTattico select{font:inherit;font-size:.88rem;font-weight:600;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid #c4c4c4;background:#fff;color:#1a1a1a;cursor:pointer}
-#fermoTattico button.on{background:var(--accent,#8B0000);border-color:var(--accent,#8B0000);color:#fff}
-#fermoTattico button.pieno{background:var(--accent,#8B0000);border-color:var(--accent,#8B0000);color:#fff}
-#fermoTattico button:disabled{opacity:.4;cursor:default}
-#fermoTattico button:focus-visible,#fermoTattico input:focus-visible,#fermoTattico select:focus-visible{outline:3px solid #1e88e5;outline-offset:2px}
-#fermoTattico .ft-aiuto{padding:10px 16px;font-size:.95rem;min-height:24px;background:#fffbe6;border-bottom:1px solid #eee2a8}
-#fermoTattico .ft-corpo{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;padding:14px 16px 24px;align-content:start}
-#fermoTattico canvas{display:block;width:100%;border-radius:10px;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
-#fermoTattico .ft-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:.88rem}
-#fermoTattico .ft-barra input[type=text],#fermoTattico .ft-barra input[type=number]{font:inherit;font-size:16px;width:74px;min-height:40px;box-sizing:border-box;padding:4px 8px;border:1px solid #c4c4c4;border-radius:10px;background:#fff;color:#1a1a1a}
-#fermoTattico .ft-barra input[type=color]{width:40px;height:40px;padding:2px;border:1px solid #c4c4c4;border-radius:10px;background:#fff}
-#fermoTattico .ft-dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
-#fermoTattico table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.95rem;background:#fff;border-radius:10px;overflow:hidden}
-#fermoTattico th,#fermoTattico td{padding:9px 10px;text-align:right;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums}
-#fermoTattico th:first-child,#fermoTattico td:first-child{text-align:left;font-weight:500;color:#555}
-#fermoTattico .ft-nota{font-size:.82rem;color:#666;margin:10px 2px 0;line-height:1.45}
-@media(max-width:820px){#fermoTattico .ft-corpo{grid-template-columns:minmax(0,1fr)}#fermoTattico .ft-corpo.solo #ftImg{max-width:none}}`;
+#analisiTattica .ft-barra label{display:inline-flex;align-items:center;gap:8px}
+#analisiTattica #ftSopra{margin:0 0 10px}
+#analisiTattica input[type=range]{width:110px;accent-color:var(--accent,#8B0000);min-height:40px}
+#analisiTattica button,#analisiTattica select{font:inherit;font-size:.88rem;font-weight:600;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid #c4c4c4;background:#fff;color:#1a1a1a;cursor:pointer}
+#analisiTattica button.on{background:var(--accent,#8B0000);border-color:var(--accent,#8B0000);color:#fff}
+#analisiTattica button.pieno{background:var(--accent,#8B0000);border-color:var(--accent,#8B0000);color:#fff}
+#analisiTattica button:disabled{opacity:.4;cursor:default}
+#analisiTattica button:focus-visible,#analisiTattica input:focus-visible,#analisiTattica select:focus-visible{outline:3px solid #1e88e5;outline-offset:2px}
+#analisiTattica .ft-aiuto{padding:10px 16px;font-size:.95rem;min-height:24px;background:#fffbe6;border-bottom:1px solid #eee2a8}
+#analisiTattica #ftCampo{display:block;width:100%;border-radius:10px;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+#analisiTattica .ft-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:.88rem}
+#analisiTattica .ft-barra input[type=text],#analisiTattica .ft-barra input[type=number]{font:inherit;font-size:16px;width:74px;min-height:40px;box-sizing:border-box;padding:4px 8px;border:1px solid #c4c4c4;border-radius:10px;background:#fff;color:#1a1a1a}
+#analisiTattica .ft-barra input[type=color]{width:40px;height:40px;padding:2px;border:1px solid #c4c4c4;border-radius:10px;background:#fff}
+#analisiTattica .ft-dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
+#analisiTattica table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.95rem;background:#fff;border-radius:10px;overflow:hidden}
+#analisiTattica th,#analisiTattica td{padding:9px 10px;text-align:right;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums}
+#analisiTattica th:first-child,#analisiTattica td:first-child{text-align:left;font-weight:500;color:#555}
+#analisiTattica .ft-nota{font-size:.82rem;color:#666;margin:10px 2px 0;line-height:1.45}
+#analisiTattica{display:none;margin:10px 0 0;background:#fff;color:#1a1a1a;border:1px solid #e0e0e0;border-radius:12px;overflow:hidden;font-family:'Segoe UI',Roboto,system-ui,-apple-system,sans-serif}
+#analisiTattica.on{display:block}
+#analisiTattica .ft-testa{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid #eee}
+#analisiTattica .ft-testa b{font-size:1rem;color:var(--accent,#8B0000)}
+#analisiTattica .ft-corpo{padding:4px 12px 12px}
+#analisiTattica #ftCampo{max-width:620px;margin-top:10px}
+#analisiTattica #ftCampo.via{display:none}
+#ftImg{position:absolute;left:0;top:0;width:100%;z-index:9;display:none;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+#ftImg.on{display:block}
+.ta-marca{position:absolute;top:50%;width:10px;height:10px;transform:translate(-50%,-50%) rotate(45deg);background:#ffd21f;border:1px solid #111;cursor:pointer;pointer-events:all;z-index:2}
+.review-evento-item.ta-voce .review-evento-icon{background:#ffd21f;color:#111}`;
   function crea() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    el = document.createElement('div'); el.id = 'fermoTattico'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('Fermo tattico'));
-    el.innerHTML = `<div class="ft-testa"><b>${T('Fermo tattico')}</b><span id="ftOra"></span><span id="ftLista"></span><span style="flex:1"></span><button type="button" data-f="chiudi">${T('Chiudi')}</button></div>
-<div class="ft-aiuto" id="ftAiuto" aria-live="polite"></div><div class="ft-corpo"><div><div class="ft-barra" id="ftSopra"></div><canvas id="ftImg"></canvas><div class="ft-barra" id="ftSotto"></div><div class="ft-barra" id="ftVista"></div></div><div id="ftDestra"><canvas id="ftCampo"></canvas><div id="ftLato"></div></div></div>`;
-    document.body.appendChild(el);
+    el = document.createElement('div'); el.id = 'analisiTattica'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', T('Analisi tattica'));
+    el.innerHTML = `<div class="ft-testa"><b>${T('Analisi tattica')}</b><span id="ftOra"></span><span id="ftLista"></span><span style="flex:1"></span><button type="button" data-f="chiudi">${T('Chiudi')}</button></div>
+<div class="ft-aiuto" id="ftAiuto" aria-live="polite"></div><div class="ft-corpo"><div class="ft-barra" id="ftSopra"></div><div class="ft-barra" id="ftSotto"></div><div class="ft-barra" id="ftVista"></div><canvas id="ftCampo" class="via"></canvas><div id="ftLato"></div></div>`;
+    const ctr = document.getElementById('reviewVideoControls'); ctr.parentNode.insertBefore(el, ctr.nextSibling);
+    const tl = document.createElement('canvas'); tl.id = 'ftImg'; document.getElementById('reviewVideoWrap').appendChild(tl);
     el.addEventListener('click', tasto); el.addEventListener('change', campoCambiato); el.addEventListener('input', campoScritto);
-    const im = el.querySelector('#ftImg'), ca = el.querySelector('#ftCampo');
+    const im = document.getElementById('ftImg'), ca = el.querySelector('#ftCampo');
     im.addEventListener('pointerdown', giu); im.addEventListener('pointermove', muovi); im.addEventListener('pointerup', su); im.addEventListener('pointercancel', annulla);
     ca.addEventListener('pointerdown', toccoCampo);
     root.addEventListener('resize', () => { if (el.classList.contains('on')) ridisegna(); });
@@ -507,23 +514,22 @@
     }
     if (chi === 'K') return `${T('Tocca il portiere:')} <b>${esc(nome(sqK))}</b>. ${T('Se è già in una squadra, resta in quella.')}`;
     if (chi === 'D') {
-      const tr = tratti(); if (!tr.length) return T(misura.length ? 'Ora tocca il secondo giocatore.' : 'Tocca due o più giocatori, uno dopo l\'altro: vale anche la palla.');
-      return `${T('Distanza')}: <b>${tr.map(t => num(t.d) + ' m').join(' + ')}${tr.length > 1 ? ' = ' + num(tr.reduce((s, t) => s + +t.d.toFixed(1), 0)) + ' m' : ''}</b>. ${T('Tocca un altro per continuare, o uno già scelto per toglierlo.')}`;
+      const tr = tratti(); if (!tr.length) return T(misura.length ? 'Ora tocca il secondo punto.' : 'Tocca due o più giocatori o punti del campo, uno dopo l\'altro.');
+      return `${T('Distanza')}: <b>${tr.map(t => num(t.d) + ' m').join(' + ')}${tr.length > 1 ? ' = ' + num(tr.reduce((s, t) => s + +t.d.toFixed(1), 0)) + ' m' : ''}</b>. ${T('Tocca un altro punto per continuare, o uno già scelto per toglierlo.')}`;
     }
     return sel ? T('Tocca un giocatore per cambiarlo, trascinalo per spostarlo.') : T('Tocca i piedi dei giocatori. Con tre o più compare la forma della squadra.');
   }
   const bot = (f, t, on, altro = '') => `<button type="button" data-f="${f}" class="${on ? 'on' : ''}" ${altro}>${t}</button>`, dot = c => `<i class="ft-dot" style="background:${c}"></i>`;
   function aggiorna() {   // ridisegna comandi e tele
     ricalcola(); if (chi === 'D' && !K.H) chi = 'A'; const l = leggi(), $ = q => el.querySelector(q), c = l.some(x => x.id === S.id);
-    $('.ft-corpo').classList.toggle('solo', passo > 1 || !!guida || !!S.lato);   // il campo disegnato serve solo per scegliere «altri punti»
-    $('.ft-corpo').style.setProperty('--ft-r', foto.width / foto.height);
+    $('#ftCampo').classList.toggle('via', passo > 1 || !!guida || !!S.lato);   // il campo disegnato serve solo per scegliere «altri punti»
     $('#ftOra').textContent = orario(S.t); $('#ftAiuto').innerHTML = aiuto();
-    $('#ftLista').innerHTML = l.length ? `<select data-c="lista" aria-label="${T('Fermi salvati')}">${c ? '' : `<option value="" selected>${T('Nuovo fermo')}</option>`}${l.map(x => `<option value="${esc(x.id)}" ${x.id === S.id ? 'selected' : ''}>${T('Fermo tattico')} ${orario(x.t)}</option>`).join('')}</select>${c ? ' ' + bot('elimina', T('Elimina fermo')) : ''}` : '';
+    $('#ftLista').innerHTML = l.length ? `<select data-c="lista" aria-label="${T('Analisi salvate')}">${c ? '' : `<option value="" selected>${T('Nuova analisi')}</option>`}${l.map(x => `<option value="${esc(x.id)}" ${x.id === S.id ? 'selected' : ''}>${T('Analisi tattica')} ${orario(x.t)}</option>`).join('')}</select>${c ? ' ' + bot('elimina', T('Elimina analisi')) : ''}` : '';
     const zoom = bot('mira', T('Ingrandisci'), mira, `aria-pressed="${mira}"`) + (vista ? bot('intera', T('Immagine intera')) : ''), spazio = '<span style="flex:1"></span>', so = $('#ftSotto'), su = $('#ftSopra'), la = $('#ftLato'), vi = $('#ftVista'); let D = null;
     if (passo === 1) {
       const u = ultimo(), A11 = S.L >= 90 && S.W >= 45; vi.innerHTML = '';
       if (guida) {
-        su.innerHTML = guida === 'scegli' ? (A11 ? bot('area_s', T('Area a sinistra')) + bot('area_d', T('Area a destra')) : '') + bot('altri', T('Altri punti')) + (u ? bot('riusa', T('Usa il campo dell\'ultimo fermo')) : '') + spazio + bot('indietro', T('Indietro')) : spazio + bot('indietro', T('Indietro'));
+        su.innerHTML = guida === 'scegli' ? (A11 ? bot('area_s', T('Area a sinistra')) + bot('area_d', T('Area a destra')) : '') + bot('altri', T('Altri punti')) + (u ? bot('riusa', T('Usa i metri di un\'altra analisi')) : '') + spazio + bot('indietro', T('Indietro')) : spazio + bot('indietro', T('Indietro'));
         so.innerHTML = guida === 'scegli' ? '' : zoom;
         la.innerHTML = '';
       } else {
@@ -533,9 +539,9 @@
       if (!guida || guida === 'scegli') la.innerHTML = `<div class="ft-barra"><span>${T('Campo in metri')}</span><input type="number" data-c="L" aria-label="${T('Lunghezza')}" min="40" max="120" value="${S.L}"> × <input type="number" data-c="W" aria-label="${T('Larghezza')}" min="20" max="90" value="${S.W}"></div>`;
     } else {
       D = dati(); const g = S.gioc.find(x => x.id === sel), q = t => `<button type="button" data-f="chi${t}" class="${chi === t ? 'on' : ''}" aria-pressed="${chi === t}">${dot(t === 'A' ? S.cA : S.cB)}${esc(nome(t))} · ${S.gioc.filter(x => x.t === t).length}</button><input type="color" data-c="c${t}" value="${t === 'A' ? S.cA : S.cB}" aria-label="${T('Colore')} ${esc(nome(t))}">`;
-      su.innerHTML = `<button type="button" class="${S.gioc.length ? '' : 'pieno'}" data-f="trova">${T('Trova giocatori')}</button>` + q('A') + q('B') + bot('chiK', T('Portiere'), chi === 'K', `aria-pressed="${chi === 'K'}"`) + bot('chiP', T('Palla'), chi === 'P', `aria-pressed="${chi === 'P'}"`) + (S.gioc.length > 1 ? bot('chiD', T('Distanza'), chi === 'D', `aria-pressed="${chi === 'D'}"`) + (misura.length ? bot('nuovaD', T('Nuova misura')) : '') : '') + spazio + (fatti.length ? bot('disfa', T('Annulla ultimo')) : '') + zoom;
+      su.innerHTML = `<button type="button" class="${S.gioc.length ? '' : 'pieno'}" data-f="trova">${T('Trova giocatori')}</button>` + q('A') + q('B') + bot('chiK', T('Portiere'), chi === 'K', `aria-pressed="${chi === 'K'}"`) + bot('chiP', T('Palla'), chi === 'P', `aria-pressed="${chi === 'P'}"`) + bot('chiD', T('Distanza'), chi === 'D', `aria-pressed="${chi === 'D'}"`) + (misura.length ? bot('nuovaD', T('Nuova misura')) : '') + spazio + (fatti.length ? bot('disfa', T('Annulla ultimo')) : '') + zoom;
       so.innerHTML = g ? bot('cambiaT', dot(g.t === 'A' ? S.cB : S.cA) + esc(nome(g.t === 'A' ? 'B' : 'A'))) + `<label>${T('Numero')} <input type="text" data-c="n" inputmode="numeric" maxlength="3" value="${esc(g.n || '')}"></label>` + (g.portiere ? bot('portiere', T('Non è il portiere')) : '') + bot('viaG', T('Togli')) : sel === 'palla' ? bot('viaG', T('Togli')) : '';
-      vi.innerHTML = `<label>${T('Mostra')} <select data-c="sq">${[['', T('Tutte e due')], ['A', T('Solo') + ' ' + nome('A')], ['B', T('Solo') + ' ' + nome('B')]].map(([v, t]) => `<option value="${v}" ${mostra.sq === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` + (K.H ? [['forma', 'Forma'], ['zone', 'Zone'], ['numeri', 'Numeri']] : [['forma', 'Forma'], ['numeri', 'Numeri']]).map(([k, t]) => bot('v_' + k, T(t), mostra[k], `aria-pressed="${mostra[k]}" ${k === 'zone' && !(D && D.z) ? 'disabled' : ''}`)).join('') + `<label>${T('Grandezza segni')} <input type="range" data-c="r" min="3" max="12" step="1" value="${predef.r}"></label>` + spazio + bot('metri', T(K.H ? 'Rifai i metri' : 'Aggiungi i metri'), false, `title="${T('facoltativo: distanze e misure in metri')}"`) + (S.gioc.length ? `<button type="button" class="pieno" data-f="png">${T('Salva immagine')}</button>` : '');
+      vi.innerHTML = `<label>${T('Mostra')} <select data-c="sq">${[['', T('Tutte e due')], ['A', T('Solo') + ' ' + nome('A')], ['B', T('Solo') + ' ' + nome('B')]].map(([v, t]) => `<option value="${v}" ${mostra.sq === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` + (K.H ? [['forma', 'Forma'], ['zone', 'Zone'], ['numeri', 'Numeri'], ['righe', 'Righe del campo']] : [['forma', 'Forma'], ['numeri', 'Numeri']]).map(([k, t]) => bot('v_' + k, T(t), mostra[k], `aria-pressed="${mostra[k]}" ${k === 'zone' && !(D && D.z) ? 'disabled' : ''}`)).join('') + `<label>${T('Grandezza segni')} <input type="range" data-c="r" min="3" max="12" step="1" value="${predef.r}"></label>` + spazio + bot('metri', T(K.H ? 'Rifai i metri' : 'Aggiungi i metri'), false, `title="${T('facoltativo: distanze e misure in metri')}"`) + (S.gioc.length ? `<button type="button" class="pieno" data-f="png">${T('Salva immagine')}</button>` : '');
       const sq = ['A', 'B'].filter(vede), rr = D ? righe(D) : [], testa = t => dot(t === 'A' ? S.cA : S.cB) + esc(nome(t)), val = (v, t) => v[t === 'A' ? 1 : 2];
       const tab = root.innerWidth > 820 ? `<tr><th></th>${rr.map(v => `<th>${v[0]}</th>`).join('')}</tr>${sq.map(t => `<tr><td>${testa(t)}</td>${rr.map(v => `<td>${val(v, t)}</td>`).join('')}</tr>`).join('')}` : `<tr><th></th>${sq.map(t => `<th>${testa(t)}</th>`).join('')}</tr>${rr.map(v => `<tr><td>${v[0]}</td>${sq.map(t => `<td>${val(v, t)}</td>`).join('')}</tr>`).join('')}`;
       la.innerHTML = D ? `<table>${tab}</table><p class="ft-nota">${note()}</p>` : '';
@@ -563,7 +569,10 @@
     if (cerco || presa || e.button > 0) return; e.preventDefault(); msg = ''; const p = dove(e), R = e.pointerType === 'touch' ? 15 : 10;
     if (mira) { const z = 3, c = a => Math.max(0, Math.min(1 - 1 / z, a - .5 / z)); vista = { z, x: c(p.x), y: c(p.y) }; mira = false; return aggiorna(); }
     if (guida === 'scegli') return;
-    if (passo === 2 && chi === 'D') { const g = vicino(visibili(), p, 26); if (g) misuraCon(g === S.palla ? 'palla' : g.id); return; }
+    if (passo === 2 && chi === 'D') {   // giocatori, palla o un punto qualsiasi del campo
+      const g = vicino(visibili().concat(S.segni), p, 26); if (g) return misuraCon(g === S.palla ? 'palla' : g.id);
+      const q = { id: 'p' + Date.now().toString(36), x: p.x, y: p.y }; S.segni.push(q); misura = misura.concat(q.id); salva(); return aggiorna();
+    }
     if (passo === 2 && chi === 'K') {
       let g = vicino(S.gioc.filter(x => vede(x.t) || x.t === 'X'), p, 18); if (!g) { g = { id: 'g' + Date.now().toString(36) + S.gioc.length, t: 'X', x: p.x, y: p.y, n: '', portiere: false }; S.gioc.push(g); fatti.push(g.id); }
       if (g.t === 'X') g.t = sqK; unPortiere(g); sel = g.id; const o = g.t === 'A' ? 'B' : 'A'; if (!mostra.sq && !S.gioc.some(x => x.t === o && x.portiere)) sqK = o;
@@ -598,7 +607,7 @@
     salva(); aggiorna();
   }
   function annulla(e) { if (!presa || e.pointerId !== presa.pid) return; const p = presa; presa = null; lente = null; disfa(p); aggiorna(); }
-  function misuraCon(id) { misura = misura.includes(id) ? misura.filter(x => x !== id) : misura.concat(id); aggiorna(); }
+  function misuraCon(id) { if (misura.includes(id)) { misura = misura.filter(x => x !== id); S.segni = S.segni.filter(q => q.id !== id); } else misura = misura.concat(id); salva(); aggiorna(); }
   function toccoCampo(e) {
     e.preventDefault(); msg = ''; const p = dove(e), k = p.w / (S.L + 8), q = vicino(marchi().map(v => ({ id: v.id, x: (v.x + 4) * k / p.w, y: (v.y + 4) * k / p.h })), p, 24);
     if (passo === 1 && q) { scelto = q.id; aggiorna(); }
@@ -609,7 +618,7 @@
     if (f === 'chiudi') return chiudi(); if (f === 'png') return salvaImmagine(b);
     if (f === 'mira' || f === 'intera') { mira = f === 'mira' && !mira; if (f === 'intera') vista = null; return aggiorna(); }
     if (f === 'chiD' && !K.H) { dopo = true; passo = 1; guida = 'scegli'; sel = scelto = null; misura = []; aggiorna(); el.querySelector('#ftAiuto').innerHTML = `${T('Per le distanze servono i metri: bastano 4 tocchi.')} <b>${T('Quale area si vede bene?')}</b>`; return; }
-    if (f === 'nuovaD') { misura = []; return aggiorna(); }
+    if (f === 'nuovaD') { misura = []; S.segni = []; salva(); return aggiorna(); }
     if (f === 'metri') { dopo = false; passo = 1; guida = 'scegli'; sel = scelto = null; misura = []; return aggiorna(); }
     if (f === 'indietro') { if (guida === 'scegli') { guida = null; passo = 2; } else { guida = 'scegli'; if (prec) { S.punti = prec.punti; S.agg = prec.agg; S.lato = prec.lato; } } return aggiorna(); }
     if (f === 'fatto') { passo = 2; if (dopo && K.H) chi = 'D'; dopo = false; return aggiorna(); }
@@ -624,7 +633,7 @@
     else if (f === 'portiere' && g) { const v = !g.portiere; S.gioc.forEach(x => { if (x.t === g.t) x.portiere = false; }); g.portiere = v; }
     else if (f === 'viaG') { if (sel === 'palla') S.palla = null; else S.gioc = S.gioc.filter(x => x.id !== sel); sel = null; }
     else if (f && f.startsWith('v_')) mostra[f.slice(2)] = !mostra[f.slice(2)];
-    else if (f === 'elimina') { if (!confirm(T('Eliminare questo fermo?'))) return; scrivi(leggi().filter(x => x.id !== S.id)); S = nuovo(S.t); passo = 2; fatti = []; sel = scelto = null; misura = []; return aggiorna(); }
+    else if (f === 'elimina') { if (!confirm(T('Eliminare questa analisi?'))) return; scrivi(leggi().filter(x => x.id !== S.id)); S = nuovo(S.t); passo = 2; fatti = []; sel = scelto = null; misura = []; return aggiorna(); }
     salva(); aggiorna();
   }
   function campoScritto(e) {
@@ -653,22 +662,41 @@
     const k = Math.min(1, 1920 / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
     try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); } catch (_) { return false; } foto = c; return true;
   }
-  function apriCon(x) { S = x; vista = null; mira = false; sel = scelto = null; misura = []; msg = ''; presa = lente = null; guida = prec = null; fatti = []; chi = 'A'; passo = 2; aggiorna(); }
+  function apriCon(x) {
+    S = x; S.segni ||= []; vista = null; mira = false; sel = scelto = null; misura = []; msg = ''; presa = lente = null; guida = prec = null; fatti = []; chi = 'A'; passo = 2;
+    const u = S.punti.length < 4 && ultimo(); if (u) { S.punti = u.punti.map(p => ({ ...p })); S.L = u.L; S.W = u.W; S.agg = undefined; S.lato = u.lato || null; ricalcola(); if (K.H && u.lato) allinea(u.lato); mostra.righe = true; msg = `${T('Metri ripresi dal momento')} ${orario(u.t)}. ${T('Se le righe gialle non combaciano con il campo, tocca «Rifai i metri».')}`; }
+    aggiorna();
+  }
+  function spegniAltri() {   // zoom, laser e testo del player si spengono: lo strumento disegna da solo sul fotogramma
+    try { if (reviewZoomActive) reviewToggleZoom(); if (reviewLaserActive) reviewToggleLaser(); rtOff(); reviewZoomReset(); reviewUpdateToolUI(); } catch (_) {}
+  }
   function apri() {
+    if (el && el.classList.contains('on')) return chiudi();
     const v = video(); if (!v || !v.src || v.src === location.href) { alert(T('Carica prima il video')); return; }
     v.pause(); const pb = document.getElementById('reviewPlayBtn'); if (pb) pb.innerHTML = '<i class="fas fa-play"></i>';
     if (!cattura()) { alert(T('Fai partire il video un attimo, poi riprova')); return; }
-    if (!el) crea(); el.classList.add('on'); document.documentElement.style.overflow = 'hidden'; document.documentElement.classList.add('ft-aperto');
-    apriCon(leggi().find(x => Math.abs(x.t - v.currentTime) < .02) || nuovo(v.currentTime)); el.querySelector('[data-f=chiudi]').focus({ preventScroll: true });
+    if (!el) crea(); spegniAltri(); el.classList.add('on'); document.getElementById('ftImg').classList.add('on'); bottone(true);
+    apriCon(trovaQui(v.currentTime) || nuovo(v.currentTime));
+    const w = document.getElementById('reviewVideoWrap').getBoundingClientRect(); if (w.top < 0 || w.top > innerHeight * .4) scrollBy({ top: w.top - 70, behavior: 'smooth' });
   }
-  function chiudi() { if (presa) { disfa(presa); presa = lente = null; } if (guida && guida !== 'scegli' && prec) { S.punti = prec.punti; S.agg = prec.agg; S.lato = prec.lato; salva(); } guida = null; el.classList.remove('on'); document.documentElement.style.overflow = ''; document.documentElement.classList.remove('ft-aperto'); document.getElementById('reviewFermoBtn')?.focus({ preventScroll: true }); }
+  function chiudi() {
+    if (presa) { disfa(presa); presa = lente = null; } if (guida && guida !== 'scegli' && prec) { S.punti = prec.punti; S.agg = prec.agg; S.lato = prec.lato; salva(); }
+    guida = null; if (!el) return; el.classList.remove('on'); document.getElementById('ftImg').classList.remove('on'); bottone(false); elenco();
+  }
+  const bottone = on => { const b = document.getElementById('reviewFermoBtn'); if (b) { b.style.borderColor = on ? 'var(--accent,#8B0000)' : ''; b.style.color = on ? 'var(--accent,#8B0000)' : ''; b.setAttribute('aria-pressed', on); } };
+  const trovaQui = t => leggi().find(x => Math.abs(x.t - t) < .05);
+  async function seguito() {   // video spostato (frame avanti/indietro, elenco): con lo strumento aperto si lavora sul nuovo fotogramma; da chiuso, un'analisi salvata ricompare
+    const v = video(); if (!v.paused || cerco) return;
+    if (el && el.classList.contains('on')) { if (Math.abs(v.currentTime - S.t) < .02) return; if (presa) return; if (cattura()) apriCon(trovaQui(v.currentTime) || nuovo(v.currentTime)); return; }
+    if (trovaQui(v.currentTime) && v.readyState >= 2) apri();
+  }
   async function salvaImmagine(b) {
     const pronta = await HomeSuite.pronta(); if (pronta === false) return;   // va chiesto subito, dentro il tocco
     b.disabled = true; b.textContent = T('Salvataggio…'); let ok = false;
     try {
       const D = dati(), M = 32, iw = 1800, ih = Math.round(iw * foto.height / foto.width), r = D ? righe(D) : [], sq = ['A', 'B'].filter(vede), top = 92, H = top + ih + (D ? 100 + sq.length * 48 + 56 : 32);
       const c = document.createElement('canvas'); c.width = M * 2 + iw; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, H);
-      const acc = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8B0000'; x.textBaseline = 'middle'; x.fillStyle = acc; x.font = '800 34px system-ui,sans-serif'; x.fillText(sq.map(nome).join(' – '), M, 46, iw - 320); x.fillStyle = '#555'; x.font = '500 24px system-ui,sans-serif'; x.textAlign = 'right'; x.fillText(`${T('Fermo tattico')} · ${orario(S.t)}`, c.width - M, 46);
+      const acc = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8B0000'; x.textBaseline = 'middle'; x.fillStyle = acc; x.font = '800 34px system-ui,sans-serif'; x.fillText(sq.map(nome).join(' – '), M, 46, iw - 320); x.fillStyle = '#555'; x.font = '500 24px system-ui,sans-serif'; x.textAlign = 'right'; x.fillText(`${T('Analisi tattica')} · ${orario(S.t)}`, c.width - M, 46);
       disImmagine(x, { x: M, y: top, w: iw, h: ih }, 1.8, D);
       if (D) {
         const y0 = top + ih + 54, larg = (iw - 330) / r.length, X = i => M + 330 + larg * (i + 1); x.textBaseline = 'middle'; x.textAlign = 'right'; x.fillStyle = '#555'; x.font = '500 22px system-ui,sans-serif';
@@ -677,10 +705,29 @@
         x.textAlign = 'left'; x.fillStyle = '#666'; x.font = '400 20px system-ui,sans-serif'; x.fillText(note(), M, H - 30, iw);
       }
       const blob = await new Promise(k => c.toBlob(k, 'image/png')); let m = {}; try { m = matchInfo; } catch (_) {}
-      const n = SuiteFile.fileName('fermo_tattico', [m.home, m.away].filter(Boolean).join('_vs_'), m.date).replace('.json', '') + '_' + orario(S.t).replace(':', 'm') + 's.png';
+      const n = SuiteFile.fileName('analisi_tattica', [m.home, m.away].filter(Boolean).join('_vs_'), m.date).replace('.json', '') + '_' + orario(S.t).replace(':', 'm') + 's.png';
       ok = await SuiteFile.saveBlob(blob, n, pronta);
     } catch (e) { console.error(e); }
     msg = T(ok ? 'Immagine salvata' : 'Immagine non salvata'); aggiorna();
   }
-  root.FermoTattico = { apri, mate };
+  // ───────── ELENCO: le analisi salvate stanno tra gli eventi e sulla barra del video ─────────
+  function elenco() {
+    const v = video(), l = v && v.src && v.src !== location.href ? leggi() : [], lista = document.getElementById('reviewEventiList'), barra = document.getElementById('reviewProgressContainer');
+    if (!lista || !barra) return; lista.querySelectorAll('.ta-voce').forEach(e => e.remove()); let m = document.getElementById('taMarche');
+    if (!m) { m = document.createElement('div'); m.id = 'taMarche'; m.className = 'video-markers'; barra.appendChild(m); } m.innerHTML = '';
+    if (!l.length) return; if (!lista.querySelector('.review-evento-item')) lista.innerHTML = '';
+    const d = v.duration || 0, vai_ = t => { vai(t).then(() => { if (!el || !el.classList.contains('on')) apri(); }); };
+    l.forEach(x => {
+      const a = x.gioc.filter(g => g.t === 'A').length, b = x.gioc.filter(g => g.t === 'B').length, i = document.createElement('div'); i.className = 'review-evento-item ta-voce'; i.dataset.time = x.t;
+      i.innerHTML = `<div class="review-evento-icon"><i class="fas fa-chess-board"></i></div><div class="review-evento-info"><div class="review-evento-tipo">${T('Analisi tattica')}</div><div class="review-evento-meta">${esc(nome('A'))} ${a} · ${esc(nome('B'))} ${b}</div></div><div class="review-evento-time">${orario(x.t)}</div>`;
+      i.onclick = () => { v.pause(); vai_(x.t); }; const dopoDi = [...lista.querySelectorAll('.review-evento-item:not(.ta-voce)')].find(e => +e.dataset.time > x.t); lista.insertBefore(i, dopoDi || null);
+      if (d) { const k = document.createElement('div'); k.className = 'ta-marca'; k.style.left = x.t / d * 100 + '%'; k.title = `${T('Analisi tattica')} ${orario(x.t)}`; k.onclick = e => { e.stopPropagation(); v.pause(); vai_(x.t); }; m.appendChild(k); }
+    });
+  }
+  if (typeof document !== 'undefined') {
+    const ag = () => setTimeout(elenco, 0);
+    if (typeof root.reviewRenderEventiList === 'function') { const o = root.reviewRenderEventiList; root.reviewRenderEventiList = function () { const r = o.apply(this, arguments); ag(); return r; }; }
+    const v = video(); if (v) { v.addEventListener('loadedmetadata', () => setTimeout(elenco, 50)); v.addEventListener('play', () => { if (el && el.classList.contains('on')) chiudi(); }); v.addEventListener('seeked', seguito); }   // si riparte: i segni spariscono; si torna su un'analisi: ricompare
+  }
+  root.FermoTattico = { apri, mate, chiudi };
 })(typeof window !== 'undefined' ? window : globalThis);
